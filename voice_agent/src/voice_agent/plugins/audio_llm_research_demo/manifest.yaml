@@ -1,0 +1,9 @@
+plugin_id: audio_llm_research_demo
+plugin_version: 1.0.0
+capabilities:
+  - research.qa.retrieve
+  - research.paper.retrieve
+execution_type: READ_ONLY
+seed: data/catalogues/audio_llm_demo_qa_catalogue.json
+network_access: false
+documentation_reference: docs/research-demo-plugin.md

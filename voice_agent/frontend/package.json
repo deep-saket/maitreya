@@ -1,0 +1,39 @@
+{
+  "name": "maitreya-studio",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "tsc -b && vite build",
+    "test": "vitest run src",
+    "test:e2e": "playwright test",
+    "format": "prettier --write src e2e *.ts",
+    "format:check": "prettier --check src e2e *.ts"
+  },
+  "dependencies": {
+    "@tanstack/react-query": "5.90.21",
+    "@xyflow/react": "12.10.1",
+    "lucide-react": "0.577.0",
+    "react": "19.2.4",
+    "react-dom": "19.2.4",
+    "react-markdown": "10.1.0",
+    "recharts": "3.7.0",
+    "swagger-ui-dist": "5.32.0",
+    "zustand": "5.0.11"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.58.2",
+    "@types/react": "19.2.14",
+    "@types/react-dom": "19.2.3",
+    "@vitejs/plugin-react": "5.1.4",
+    "openapi-typescript": "7.13.0",
+    "prettier": "3.8.1",
+    "typescript": "5.9.3",
+    "vite": "7.3.8",
+    "vitest": "4.1.12"
+  },
+  "scarfSettings": {
+    "enabled": false
+  }
+}

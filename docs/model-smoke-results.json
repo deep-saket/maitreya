@@ -1,0 +1,253 @@
+{
+  "checked_at": "2026-12-14T20:29:03.918856+00:00",
+  "kind": "real Foundation gateway smoke checks; not benchmark accuracy",
+  "checks": [
+    {
+      "name": "text",
+      "status": "passed",
+      "model": "google/gemma-4-E2B-it",
+      "deployment_id": "671cc553-8091-474f-9246-e777a3558db6",
+      "gateway_request_id": "15e0d558-d9e1-4388-ae9d-cf6395293924",
+      "duration_ms": 4051,
+      "inference_ms": 3964,
+      "semantic": {
+        "speech_act": "request",
+        "intent": "find_train",
+        "objectives": [
+          "find a train"
+        ],
+        "entities": {
+          "origin": "Mumbai",
+          "destination": "Delhi",
+          "date": "tomorrow"
+        },
+        "parameters": {
+          "budget": "below two thousand rupees"
+        },
+        "constraints": [
+          "budget must be less than 2000 rupees"
+        ],
+        "dependencies": [
+          "availability of trains"
+        ],
+        "corrections": [],
+        "ambiguities": [
+          "specific date for 'tomorrow' is not provided"
+        ]
+      }
+    },
+    {
+      "name": "synthetic_audio",
+      "status": "passed",
+      "model": "google/gemma-4-E2B-it",
+      "deployment_id": "671cc553-8091-474f-9246-e777a3558db6",
+      "gateway_request_id": "9a0884bc-2e6d-4baf-9c29-80faa113b95f",
+      "duration_ms": 6835,
+      "inference_ms": 3903,
+      "semantic": {
+        "speech_act": "request",
+        "intent": "find_train",
+        "objectives": [
+          "find a train from Mumbai to Delhi for tomorrow"
+        ],
+        "entities": {
+          "origin": "Mumbai",
+          "destination": "Delhi",
+          "date": "tomorrow"
+        },
+        "parameters": {
+          "budget": "below 20000 rupees"
+        },
+        "constraints": [
+          "budget must be below 20000 rupees"
+        ],
+        "dependencies": [],
+        "corrections": [],
+        "ambiguities": []
+      }
+    },
+    {
+      "name": "vad",
+      "status": "passed",
+      "deployment_id": "6d542ecb-56cb-46ff-a3ce-aed02ce23f25",
+      "duration_ms": 137,
+      "result": {
+        "request_id": "02288b59-6032-4917-b7da-cd056108d280",
+        "model": {
+          "deployment_id": "6d542ecb-56cb-46ff-a3ce-aed02ce23f25",
+          "model_id": "7f90b16b-5bd2-4b9a-a211-6532eccb2b3a",
+          "name": "silero-vad-v6",
+          "version": "faster-whisper-1.2.1",
+          "runtime": "speech-http",
+          "capabilities": [
+            "voice_activity_detection"
+          ],
+          "modalities": {
+            "inputs": [
+              [
+                "audio"
+              ]
+            ],
+            "outputs": [
+              "speech_intervals"
+            ]
+          },
+          "registry_ready": true,
+          "status": "unknown",
+          "verification": null,
+          "status_reason": "Registry ready; inference reachability unverified",
+          "incremental_prefill": "unsupported",
+          "cache_reuse": "unsupported"
+        },
+        "result": {
+          "segments": [
+            {
+              "start": 0.176,
+              "end": 4.88
+            }
+          ]
+        },
+        "deployment_id": "6d542ecb-56cb-46ff-a3ce-aed02ce23f25"
+      }
+    },
+    {
+      "name": "turn_completion",
+      "status": "passed",
+      "deployment_id": "ceb4a658-1815-413e-9b4a-4a83f61bd847",
+      "duration_ms": 1826,
+      "result": {
+        "model": {
+          "deployment_id": "ceb4a658-1815-413e-9b4a-4a83f61bd847",
+          "model_id": "67576eb5-2978-41ef-a5e4-7a93690459af",
+          "name": "LiveKit Turn Detector v1.1-mini",
+          "version": "0.3.2",
+          "runtime": "speech-http",
+          "capabilities": [
+            "turn_completion"
+          ],
+          "modalities": {
+            "inputs": [
+              [
+                "text",
+                "audio"
+              ]
+            ],
+            "outputs": [
+              "turn_signal"
+            ]
+          },
+          "registry_ready": true,
+          "status": "unknown",
+          "verification": null,
+          "status_reason": "Registry ready; inference reachability unverified",
+          "incremental_prefill": "unsupported",
+          "cache_reuse": "unsupported"
+        },
+        "events": [
+          {
+            "type": "turn",
+            "state": "continue",
+            "confidence": 0.8381917923688889
+          },
+          {
+            "type": "turn",
+            "state": "continue",
+            "confidence": 0.8497702032327652
+          },
+          {
+            "type": "turn",
+            "state": "complete",
+            "confidence": 0.23554329574108124
+          },
+          {
+            "type": "turn",
+            "state": "complete",
+            "confidence": 0.6313599348068237
+          },
+          {
+            "type": "turn",
+            "state": "complete",
+            "confidence": 0.5068544149398804
+          },
+          {
+            "type": "turn",
+            "state": "complete",
+            "confidence": 0.7826359868049622
+          },
+          {
+            "type": "turn",
+            "state": "complete",
+            "confidence": 0.9731700420379639
+          },
+          {
+            "type": "turn",
+            "state": "complete",
+            "confidence": 0.9626209139823914
+          },
+          {
+            "type": "turn",
+            "state": "complete",
+            "confidence": 0.8554016947746277
+          },
+          {
+            "type": "turn",
+            "state": "complete",
+            "confidence": 0.9279970526695251
+          },
+          {
+            "type": "turn",
+            "state": "complete",
+            "confidence": 0.720207691192627
+          },
+          {
+            "type": "turn",
+            "state": "complete",
+            "confidence": 0.8482077717781067
+          },
+          {
+            "type": "turn",
+            "state": "complete",
+            "confidence": 0.6602093577384949
+          },
+          {
+            "type": "turn",
+            "state": "complete",
+            "confidence": 0.826357901096344
+          },
+          {
+            "type": "turn",
+            "state": "complete",
+            "confidence": 0.9800363183021545
+          },
+          {
+            "type": "turn",
+            "state": "complete",
+            "confidence": 0.8123911619186401
+          },
+          {
+            "type": "turn",
+            "state": "complete",
+            "confidence": 0.8521393537521362
+          },
+          {
+            "type": "turn",
+            "state": "complete",
+            "confidence": 0.930026650428772
+          },
+          {
+            "type": "done"
+          }
+        ],
+        "note": "Raw turn predictions; not a voice-controller decision."
+      }
+    }
+  ],
+  "audio_fixture": {
+    "source": "Synthetic test speech from Foundation gateway; never assistant playback",
+    "generator": "Kyutai Pocket TTS",
+    "generator_deployment_id": "523ecd52-6c77-4568-82b0-f5ccdb463bbf",
+    "duration_seconds": 4.88,
+    "retained": false,
+    "format": "16 kHz mono PCM16 WAV"
+  }
+}

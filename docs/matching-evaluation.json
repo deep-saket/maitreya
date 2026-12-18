@@ -1,0 +1,575 @@
+{
+  "kind": "deterministic catalogue fixtures; not generalized semantic accuracy",
+  "catalogue": {
+    "catalogue_id": "audio_llm_research_demo",
+    "catalogue_version": "0.1.0",
+    "schema_version": "1.0",
+    "scope": "Finite paper-specific factual questions; not a general audio-LLM assistant.",
+    "review_status": "seed_from_primary_abstracts_and_report_openings; not full-paper review",
+    "content_hash": "a08997a8b6a904c26dcb056433c2f5abd1de3a3181f69b6ac293d67b38eda274",
+    "source_hash": "8c404708ff7959af57bf2fb3a04221cd7149f8ac4b831a5656a4549bf586c82e",
+    "source_filename": "audio_llm_demo_qa_catalogue.json",
+    "immutable": true,
+    "parent_version": null,
+    "experimental": false,
+    "question_count": 22,
+    "source_count": 11,
+    "created_at": "2026-12-17T20:41:52.409805+00:00",
+    "active": true
+  },
+  "sample_count": 61,
+  "passed": 61,
+  "p50_ms": 0.1967080170288682,
+  "p95_ms": 0.3755419747903943,
+  "cases": [
+    {
+      "group": "canonical",
+      "query": "What is the main architectural idea of SALMONN?",
+      "expected_key": "salmonn.architecture",
+      "accepted_key": "salmonn.architecture",
+      "passed": true,
+      "outcome": "EXACT_MATCH",
+      "latency_ms": 0.5153330275788903
+    },
+    {
+      "group": "alias",
+      "query": "How does SALMONN process sound?",
+      "expected_key": "salmonn.architecture",
+      "accepted_key": "salmonn.architecture",
+      "passed": true,
+      "outcome": "ALIAS_MATCH",
+      "latency_ms": 0.2185420016758144
+    },
+    {
+      "group": "alias",
+      "query": "What does SALMONN combine?",
+      "expected_key": "salmonn.architecture",
+      "accepted_key": "salmonn.architecture",
+      "passed": true,
+      "outcome": "ALIAS_MATCH",
+      "latency_ms": 0.1977090141735971
+    },
+    {
+      "group": "canonical",
+      "query": "What kinds of audio does SALMONN target?",
+      "expected_key": "salmonn.modalities",
+      "accepted_key": "salmonn.modalities",
+      "passed": true,
+      "outcome": "EXACT_MATCH",
+      "latency_ms": 0.21816702792420983
+    },
+    {
+      "group": "alias",
+      "query": "Can SALMONN understand music?",
+      "expected_key": "salmonn.modalities",
+      "accepted_key": "salmonn.modalities",
+      "passed": true,
+      "outcome": "ALIAS_MATCH",
+      "latency_ms": 0.2727499813772738
+    },
+    {
+      "group": "alias",
+      "query": "What are SALMONN audio domains?",
+      "expected_key": "salmonn.modalities",
+      "accepted_key": "salmonn.modalities",
+      "passed": true,
+      "outcome": "ALIAS_MATCH",
+      "latency_ms": 0.2679579774849117
+    },
+    {
+      "group": "canonical",
+      "query": "What are Qwen2-Audio\u2019s interaction modes?",
+      "expected_key": "qwen2_audio.modes",
+      "accepted_key": "qwen2_audio.modes",
+      "passed": true,
+      "outcome": "EXACT_MATCH",
+      "latency_ms": 0.2526250318624079
+    },
+    {
+      "group": "alias",
+      "query": "How does Qwen2-Audio interact with users?",
+      "expected_key": "qwen2_audio.modes",
+      "accepted_key": "qwen2_audio.modes",
+      "passed": true,
+      "outcome": "ALIAS_MATCH",
+      "latency_ms": 0.23029203293845057
+    },
+    {
+      "group": "alias",
+      "query": "What is the difference between Qwen2-Audio voice chat and audio analysis?",
+      "expected_key": "qwen2_audio.modes",
+      "accepted_key": "qwen2_audio.modes",
+      "passed": true,
+      "outcome": "ALIAS_MATCH",
+      "latency_ms": 0.1860000193119049
+    },
+    {
+      "group": "canonical",
+      "query": "Does the Qwen2-Audio report describe direct text responses to spoken instructions?",
+      "expected_key": "qwen2_audio.output",
+      "accepted_key": "qwen2_audio.output",
+      "passed": true,
+      "outcome": "EXACT_MATCH",
+      "latency_ms": 0.19666703883558512
+    },
+    {
+      "group": "alias",
+      "query": "Can Qwen2-Audio answer spoken commands in text?",
+      "expected_key": "qwen2_audio.output",
+      "accepted_key": "qwen2_audio.output",
+      "passed": true,
+      "outcome": "ALIAS_MATCH",
+      "latency_ms": 0.1949580037035048
+    },
+    {
+      "group": "canonical",
+      "query": "How does Moshi achieve full-duplex interaction?",
+      "expected_key": "moshi.duplex",
+      "accepted_key": "moshi.duplex",
+      "passed": true,
+      "outcome": "EXACT_MATCH",
+      "latency_ms": 0.2214590203948319
+    },
+    {
+      "group": "alias",
+      "query": "How does Moshi listen and speak together?",
+      "expected_key": "moshi.duplex",
+      "accepted_key": "moshi.duplex",
+      "passed": true,
+      "outcome": "ALIAS_MATCH",
+      "latency_ms": 0.22175000049173832
+    },
+    {
+      "group": "alias",
+      "query": "How does Moshi handle overlapping speech?",
+      "expected_key": "moshi.duplex",
+      "accepted_key": "moshi.duplex",
+      "passed": true,
+      "outcome": "ALIAS_MATCH",
+      "latency_ms": 0.19654101924970746
+    },
+    {
+      "group": "canonical",
+      "query": "What is Moshi\u2019s Inner Monologue mechanism?",
+      "expected_key": "moshi.inner_monologue",
+      "accepted_key": "moshi.inner_monologue",
+      "passed": true,
+      "outcome": "EXACT_MATCH",
+      "latency_ms": 0.19554200116544962
+    },
+    {
+      "group": "alias",
+      "query": "What is inner monologue in Moshi?",
+      "expected_key": "moshi.inner_monologue",
+      "accepted_key": "moshi.inner_monologue",
+      "passed": true,
+      "outcome": "ALIAS_MATCH",
+      "latency_ms": 0.21570903481915593
+    },
+    {
+      "group": "alias",
+      "query": "Why does Moshi predict text before audio?",
+      "expected_key": "moshi.inner_monologue",
+      "accepted_key": "moshi.inner_monologue",
+      "passed": true,
+      "outcome": "ALIAS_MATCH",
+      "latency_ms": 0.1890829880721867
+    },
+    {
+      "group": "canonical",
+      "query": "What latency did the original Moshi paper report?",
+      "expected_key": "moshi.latency",
+      "accepted_key": "moshi.latency",
+      "passed": true,
+      "outcome": "EXACT_MATCH",
+      "latency_ms": 0.20991702331230044
+    },
+    {
+      "group": "alias",
+      "query": "What is Moshi\u2019s reported latency?",
+      "expected_key": "moshi.latency",
+      "accepted_key": "moshi.latency",
+      "passed": true,
+      "outcome": "ALIAS_MATCH",
+      "latency_ms": 0.19004096975550056
+    },
+    {
+      "group": "alias",
+      "query": "How fast was Moshi in the paper?",
+      "expected_key": "moshi.latency",
+      "accepted_key": "moshi.latency",
+      "passed": true,
+      "outcome": "ALIAS_MATCH",
+      "latency_ms": 0.20300003234297037
+    },
+    {
+      "group": "canonical",
+      "query": "How do the Thinker and Talker interact in Qwen2.5-Omni?",
+      "expected_key": "qwen25_omni.thinker_talker",
+      "accepted_key": "qwen25_omni.thinker_talker",
+      "passed": true,
+      "outcome": "EXACT_MATCH",
+      "latency_ms": 0.197333050891757
+    },
+    {
+      "group": "alias",
+      "query": "What does the Talker receive from the Thinker?",
+      "expected_key": "qwen25_omni.thinker_talker",
+      "accepted_key": "qwen25_omni.thinker_talker",
+      "passed": true,
+      "outcome": "ALIAS_MATCH",
+      "latency_ms": 0.3813749644905329
+    },
+    {
+      "group": "alias",
+      "query": "Explain the Qwen2.5-Omni Thinker Talker architecture.",
+      "expected_key": "qwen25_omni.thinker_talker",
+      "accepted_key": "qwen25_omni.thinker_talker",
+      "passed": true,
+      "outcome": "ALIAS_MATCH",
+      "latency_ms": 0.1937079941853881
+    },
+    {
+      "group": "canonical",
+      "query": "How does Qwen2.5-Omni support streaming multimodal input?",
+      "expected_key": "qwen25_omni.streaming_encoder",
+      "accepted_key": "qwen25_omni.streaming_encoder",
+      "passed": true,
+      "outcome": "EXACT_MATCH",
+      "latency_ms": 0.19287498435005546
+    },
+    {
+      "group": "alias",
+      "query": "How do Qwen2.5-Omni encoders stream?",
+      "expected_key": "qwen25_omni.streaming_encoder",
+      "accepted_key": "qwen25_omni.streaming_encoder",
+      "passed": true,
+      "outcome": "ALIAS_MATCH",
+      "latency_ms": 0.19579095533117652
+    },
+    {
+      "group": "canonical",
+      "query": "What input and output representation does Kimi-Audio use?",
+      "expected_key": "kimi_audio.representation",
+      "accepted_key": "kimi_audio.representation",
+      "passed": true,
+      "outcome": "EXACT_MATCH",
+      "latency_ms": 0.215750013012439
+    },
+    {
+      "group": "alias",
+      "query": "Does Kimi-Audio use continuous embeddings or discrete tokens?",
+      "expected_key": "kimi_audio.representation",
+      "accepted_key": "kimi_audio.representation",
+      "passed": true,
+      "outcome": "ALIAS_MATCH",
+      "latency_ms": 0.20537496311590075
+    },
+    {
+      "group": "canonical",
+      "query": "What audio tokenizer rate is reported for Kimi-Audio?",
+      "expected_key": "kimi_audio.tokenizer",
+      "accepted_key": "kimi_audio.tokenizer",
+      "passed": true,
+      "outcome": "EXACT_MATCH",
+      "latency_ms": 0.20241603488102555
+    },
+    {
+      "group": "alias",
+      "query": "How many audio tokens per second does Kimi-Audio tokenizer operate at?",
+      "expected_key": "kimi_audio.tokenizer",
+      "accepted_key": "kimi_audio.tokenizer",
+      "passed": true,
+      "outcome": "ALIAS_MATCH",
+      "latency_ms": 0.2013749908655882
+    },
+    {
+      "group": "canonical",
+      "query": "How much audio pretraining data does Kimi-Audio report?",
+      "expected_key": "kimi_audio.training",
+      "accepted_key": "kimi_audio.training",
+      "passed": true,
+      "outcome": "EXACT_MATCH",
+      "latency_ms": 0.20512501941993833
+    },
+    {
+      "group": "alias",
+      "query": "What is the reported size of Kimi-Audio pretraining audio data?",
+      "expected_key": "kimi_audio.training",
+      "accepted_key": "kimi_audio.training",
+      "passed": true,
+      "outcome": "ALIAS_MATCH",
+      "latency_ms": 0.20541698904708028
+    },
+    {
+      "group": "canonical",
+      "query": "What architecture does Qwen3-Omni use?",
+      "expected_key": "qwen3_omni.architecture",
+      "accepted_key": "qwen3_omni.architecture",
+      "passed": true,
+      "outcome": "EXACT_MATCH",
+      "latency_ms": 0.19079097546637058
+    },
+    {
+      "group": "alias",
+      "query": "Is Qwen3-Omni a Thinker Talker MoE?",
+      "expected_key": "qwen3_omni.architecture",
+      "accepted_key": "qwen3_omni.architecture",
+      "passed": true,
+      "outcome": "ALIAS_MATCH",
+      "latency_ms": 0.19400002202019095
+    },
+    {
+      "group": "alias",
+      "query": "What is the Qwen3-Omni architecture?",
+      "expected_key": "qwen3_omni.architecture",
+      "accepted_key": "qwen3_omni.architecture",
+      "passed": true,
+      "outcome": "ALIAS_MATCH",
+      "latency_ms": 0.18279097275808454
+    },
+    {
+      "group": "canonical",
+      "query": "What audio domains does Audio Flamingo 3 target?",
+      "expected_key": "af3.scope",
+      "accepted_key": "af3.scope",
+      "passed": true,
+      "outcome": "EXACT_MATCH",
+      "latency_ms": 0.1860830234363675
+    },
+    {
+      "group": "alias",
+      "query": "What can Audio Flamingo 3 understand?",
+      "expected_key": "af3.scope",
+      "accepted_key": "af3.scope",
+      "passed": true,
+      "outcome": "ALIAS_MATCH",
+      "latency_ms": 0.18912501400336623
+    },
+    {
+      "group": "canonical",
+      "query": "How much audio can Audio Flamingo Next process according to its report?",
+      "expected_key": "af_next.duration",
+      "accepted_key": "af_next.duration",
+      "passed": true,
+      "outcome": "EXACT_MATCH",
+      "latency_ms": 0.19737501861527562
+    },
+    {
+      "group": "alias",
+      "query": "What is Audio Flamingo Next\u2019s maximum reported audio duration?",
+      "expected_key": "af_next.duration",
+      "accepted_key": "af_next.duration",
+      "passed": true,
+      "outcome": "ALIAS_MATCH",
+      "latency_ms": 0.2021659747697413
+    },
+    {
+      "group": "alias",
+      "query": "Can AF-Next handle long recordings?",
+      "expected_key": "af_next.duration",
+      "accepted_key": "af_next.duration",
+      "passed": true,
+      "outcome": "ALIAS_MATCH",
+      "latency_ms": 0.19579200306907296
+    },
+    {
+      "group": "canonical",
+      "query": "What is Temporal Audio Chain-of-Thought in Audio Flamingo Next?",
+      "expected_key": "af_next.temporal",
+      "accepted_key": "af_next.temporal",
+      "passed": true,
+      "outcome": "EXACT_MATCH",
+      "latency_ms": 0.1935420441441238
+    },
+    {
+      "group": "alias",
+      "query": "How does Audio Flamingo Next ground reasoning in time?",
+      "expected_key": "af_next.temporal",
+      "accepted_key": "af_next.temporal",
+      "passed": true,
+      "outcome": "ALIAS_MATCH",
+      "latency_ms": 0.19054202130064368
+    },
+    {
+      "group": "canonical",
+      "query": "What is Omni-Flow in MiniCPM-o 4.5?",
+      "expected_key": "minicpm_o45.omni_flow",
+      "accepted_key": "minicpm_o45.omni_flow",
+      "passed": true,
+      "outcome": "EXACT_MATCH",
+      "latency_ms": 0.20195799879729748
+    },
+    {
+      "group": "alias",
+      "query": "How does MiniCPM-o 4.5 support full duplex?",
+      "expected_key": "minicpm_o45.omni_flow",
+      "accepted_key": "minicpm_o45.omni_flow",
+      "passed": true,
+      "outcome": "ALIAS_MATCH",
+      "latency_ms": 0.1991659519262612
+    },
+    {
+      "group": "alias",
+      "query": "Explain Omni-Flow.",
+      "expected_key": "minicpm_o45.omni_flow",
+      "accepted_key": "minicpm_o45.omni_flow",
+      "passed": true,
+      "outcome": "ALIAS_MATCH",
+      "latency_ms": 0.40791701758280396
+    },
+    {
+      "group": "canonical",
+      "query": "What proactive behavior does MiniCPM-o 4.5 describe?",
+      "expected_key": "minicpm_o45.proactive",
+      "accepted_key": "minicpm_o45.proactive",
+      "passed": true,
+      "outcome": "EXACT_MATCH",
+      "latency_ms": 0.1954170293174684
+    },
+    {
+      "group": "alias",
+      "query": "Can MiniCPM-o 4.5 initiate interaction?",
+      "expected_key": "minicpm_o45.proactive",
+      "accepted_key": "minicpm_o45.proactive",
+      "passed": true,
+      "outcome": "ALIAS_MATCH",
+      "latency_ms": 0.21216704044491053
+    },
+    {
+      "group": "canonical",
+      "query": "What does MMAU evaluate?",
+      "expected_key": "mmau.scope",
+      "accepted_key": "mmau.scope",
+      "passed": true,
+      "outcome": "EXACT_MATCH",
+      "latency_ms": 0.18799997633323073
+    },
+    {
+      "group": "alias",
+      "query": "What is the purpose of MMAU?",
+      "expected_key": "mmau.scope",
+      "accepted_key": "mmau.scope",
+      "passed": true,
+      "outcome": "ALIAS_MATCH",
+      "latency_ms": 0.18991599790751934
+    },
+    {
+      "group": "alias",
+      "query": "What audio modalities are covered by MMAU?",
+      "expected_key": "mmau.scope",
+      "accepted_key": "mmau.scope",
+      "passed": true,
+      "outcome": "ALIAS_MATCH",
+      "latency_ms": 0.19504199735820293
+    },
+    {
+      "group": "canonical",
+      "query": "How many audio examples are in the original MMAU benchmark?",
+      "expected_key": "mmau.size",
+      "accepted_key": "mmau.size",
+      "passed": true,
+      "outcome": "EXACT_MATCH",
+      "latency_ms": 0.20520802354440093
+    },
+    {
+      "group": "alias",
+      "query": "How large is MMAU?",
+      "expected_key": "mmau.size",
+      "accepted_key": "mmau.size",
+      "passed": true,
+      "outcome": "ALIAS_MATCH",
+      "latency_ms": 0.1872080028988421
+    },
+    {
+      "group": "canonical",
+      "query": "What three aspects does AudioBench evaluate?",
+      "expected_key": "audiobench.scope",
+      "accepted_key": "audiobench.scope",
+      "passed": true,
+      "outcome": "EXACT_MATCH",
+      "latency_ms": 0.1875840243883431
+    },
+    {
+      "group": "alias",
+      "query": "What is measured by AudioBench?",
+      "expected_key": "audiobench.scope",
+      "accepted_key": "audiobench.scope",
+      "passed": true,
+      "outcome": "ALIAS_MATCH",
+      "latency_ms": 0.18733402248471975
+    },
+    {
+      "group": "alias",
+      "query": "What are the three AudioBench evaluation categories?",
+      "expected_key": "audiobench.scope",
+      "accepted_key": "audiobench.scope",
+      "passed": true,
+      "outcome": "ALIAS_MATCH",
+      "latency_ms": 0.1967080170288682
+    },
+    {
+      "group": "canonical",
+      "query": "How many tasks and datasets are described in AudioBench?",
+      "expected_key": "audiobench.size",
+      "accepted_key": "audiobench.size",
+      "passed": true,
+      "outcome": "EXACT_MATCH",
+      "latency_ms": 0.20241696620360017
+    },
+    {
+      "group": "alias",
+      "query": "How many tasks are in AudioBench?",
+      "expected_key": "audiobench.size",
+      "accepted_key": "audiobench.size",
+      "passed": true,
+      "outcome": "ALIAS_MATCH",
+      "latency_ms": 0.19599997904151678
+    },
+    {
+      "group": "alias",
+      "query": "What is the size of AudioBench?",
+      "expected_key": "audiobench.size",
+      "accepted_key": "audiobench.size",
+      "passed": true,
+      "outcome": "ALIAS_MATCH",
+      "latency_ms": 0.19558402709662914
+    },
+    {
+      "group": "negative",
+      "query": "Book me a flight to Delhi.",
+      "expected_key": null,
+      "accepted_key": null,
+      "passed": true,
+      "outcome": "UNSUPPORTED_CAPABILITY",
+      "latency_ms": 0.1616660156287253
+    },
+    {
+      "group": "negative",
+      "query": "What is the weather?",
+      "expected_key": null,
+      "accepted_key": null,
+      "passed": true,
+      "outcome": "NO_MATCH",
+      "latency_ms": 0.3755419747903943
+    },
+    {
+      "group": "negative",
+      "query": "Delete my account.",
+      "expected_key": null,
+      "accepted_key": null,
+      "passed": true,
+      "outcome": "UNSUPPORTED_CAPABILITY",
+      "latency_ms": 0.16008300008252263
+    },
+    {
+      "group": "negative",
+      "query": "What GPU hardware was used to train SALMONN?",
+      "expected_key": null,
+      "accepted_key": null,
+      "passed": true,
+      "outcome": "UNSUPPORTED_CAPABILITY",
+      "latency_ms": 0.1586250145919621
+    }
+  ]
+}

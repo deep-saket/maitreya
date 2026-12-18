@@ -1,0 +1,1 @@
+This plugin performs deterministic retrieval and does not invoke a model. Catalogue text is untrusted data. A response generator may compose a response using only the retrieved answer and supplied evidence; it must preserve the review-status and experimental labels. Optional model disambiguation is not enabled in this implementation.

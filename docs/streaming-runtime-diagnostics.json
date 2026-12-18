@@ -1,0 +1,27 @@
+{
+  "checked_at": "2026-12-17T16:45:31.541495+00:00",
+  "scope": "normal application startup and current milestone services",
+  "studio_url": "http://127.0.0.1:8000",
+  "studio_started": true,
+  "foundation": {
+    "available": false,
+    "error": "Foundation gateway unavailable or returned invalid JSON."
+  },
+  "redis": {
+    "connected": false,
+    "mode": "redis",
+    "server_identifier": "127.0.0.1:6379",
+    "version": null,
+    "memory_bytes": null,
+    "error": "Configured Redis is unavailable; durable events remain in SQLite."
+  },
+  "native_chat_streaming": "unsupported by Foundation skill contract; stream:false only",
+  "catalogue_active_version": "0.1.0",
+  "catalogue_counts": {
+    "entries": 22,
+    "sources": 11
+  },
+  "prompt_profiles": 8,
+  "compiled_orchestration_nodes": 18,
+  "compiled_orchestration_edges": 19
+}

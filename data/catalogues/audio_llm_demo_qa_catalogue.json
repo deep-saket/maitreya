@@ -1,0 +1,376 @@
+{
+  "schema_version": "1.0",
+  "catalogue_id": "audio_llm_research_demo",
+  "catalogue_version": "0.1.0",
+  "scope": "Finite paper-specific factual questions; not a general audio-LLM assistant.",
+  "review_status": "seed_from_primary_abstracts_and_report_openings; not full-paper review",
+  "sources": {
+    "salmonn": {
+      "title": "SALMONN: Towards Generic Hearing Abilities for Large Language Models",
+      "first_preprint_year": 2023,
+      "arxiv_id": "2310.13289",
+      "url": "https://arxiv.org/abs/2310.13289"
+    },
+    "qwen2_audio": {
+      "title": "Qwen2-Audio Technical Report",
+      "first_preprint_year": 2024,
+      "arxiv_id": "2407.10759",
+      "url": "https://arxiv.org/abs/2407.10759"
+    },
+    "moshi": {
+      "title": "Moshi: a speech-text foundation model for real-time dialogue",
+      "first_preprint_year": 2024,
+      "arxiv_id": "2410.00037",
+      "url": "https://arxiv.org/abs/2410.00037"
+    },
+    "qwen25_omni": {
+      "title": "Qwen2.5-Omni Technical Report",
+      "first_preprint_year": 2025,
+      "arxiv_id": "2503.20215",
+      "url": "https://arxiv.org/abs/2503.20215"
+    },
+    "kimi_audio": {
+      "title": "Kimi-Audio Technical Report",
+      "first_preprint_year": 2025,
+      "arxiv_id": "2504.18425",
+      "url": "https://arxiv.org/abs/2504.18425"
+    },
+    "qwen3_omni": {
+      "title": "Qwen3-Omni Technical Report",
+      "first_preprint_year": 2025,
+      "arxiv_id": "2509.17765",
+      "url": "https://arxiv.org/abs/2509.17765"
+    },
+    "af3": {
+      "title": "Audio Flamingo 3: Advancing Audio Intelligence with Fully Open Large Audio Language Models",
+      "first_preprint_year": 2025,
+      "arxiv_id": "2507.08128",
+      "url": "https://arxiv.org/abs/2507.08128"
+    },
+    "af_next": {
+      "title": "Audio Flamingo Next: Next-Generation Open Audio-Language Models for Speech, Sound, and Music",
+      "first_preprint_year": 2026,
+      "arxiv_id": "2604.10905",
+      "url": "https://arxiv.org/abs/2604.10905"
+    },
+    "minicpm_o45": {
+      "title": "MiniCPM-o 4.5: Towards Real-Time Full-Duplex Omni-Modal Interaction",
+      "first_preprint_year": 2026,
+      "arxiv_id": "2604.27393",
+      "url": "https://arxiv.org/abs/2604.27393"
+    },
+    "mmau": {
+      "title": "MMAU: A Massive Multi-Task Audio Understanding and Reasoning Benchmark",
+      "first_preprint_year": 2024,
+      "arxiv_id": "2410.19168",
+      "url": "https://arxiv.org/abs/2410.19168"
+    },
+    "audiobench": {
+      "title": "AudioBench: A Universal Benchmark for Audio Large Language Models",
+      "first_preprint_year": 2024,
+      "arxiv_id": "2406.16020",
+      "url": "https://arxiv.org/abs/2406.16020"
+    }
+  },
+  "entries": {
+    "salmonn.architecture": {
+      "question": "What is the main architectural idea of SALMONN?",
+      "answer": "It integrates a pretrained text language model with speech and audio encoders so the model can directly understand general audio.",
+      "aliases": [
+        "How does SALMONN process sound?",
+        "What does SALMONN combine?"
+      ],
+      "evidence_refs": [
+        {
+          "source_id": "salmonn",
+          "section": "Abstract"
+        }
+      ]
+    },
+    "salmonn.modalities": {
+      "question": "What kinds of audio does SALMONN target?",
+      "answer": "Speech, environmental audio events and music.",
+      "aliases": [
+        "Can SALMONN understand music?",
+        "What are SALMONN audio domains?"
+      ],
+      "evidence_refs": [
+        {
+          "source_id": "salmonn",
+          "section": "Abstract"
+        }
+      ]
+    },
+    "qwen2_audio.modes": {
+      "question": "What are Qwen2-Audio’s interaction modes?",
+      "answer": "Voice chat accepts spoken instructions, while audio analysis accepts audio with textual instructions.",
+      "aliases": [
+        "How does Qwen2-Audio interact with users?",
+        "What is the difference between Qwen2-Audio voice chat and audio analysis?"
+      ],
+      "evidence_refs": [
+        {
+          "source_id": "qwen2_audio",
+          "section": "Abstract"
+        }
+      ]
+    },
+    "qwen2_audio.output": {
+      "question": "Does the Qwen2-Audio report describe direct text responses to spoken instructions?",
+      "answer": "Yes. It accepts audio and can directly produce textual responses to spoken instructions.",
+      "aliases": [
+        "Can Qwen2-Audio answer spoken commands in text?"
+      ],
+      "evidence_refs": [
+        {
+          "source_id": "qwen2_audio",
+          "section": "Abstract"
+        }
+      ]
+    },
+    "moshi.duplex": {
+      "question": "How does Moshi achieve full-duplex interaction?",
+      "answer": "It models user speech and assistant speech as parallel audio-token streams, avoiding a mandatory alternation of explicit speaker turns.",
+      "aliases": [
+        "How does Moshi listen and speak together?",
+        "How does Moshi handle overlapping speech?"
+      ],
+      "evidence_refs": [
+        {
+          "source_id": "moshi",
+          "section": "Abstract"
+        }
+      ]
+    },
+    "moshi.inner_monologue": {
+      "question": "What is Moshi’s Inner Monologue mechanism?",
+      "answer": "It predicts time-aligned text tokens before the associated audio tokens to improve linguistic quality.",
+      "aliases": [
+        "What is inner monologue in Moshi?",
+        "Why does Moshi predict text before audio?"
+      ],
+      "evidence_refs": [
+        {
+          "source_id": "moshi",
+          "section": "Abstract"
+        }
+      ]
+    },
+    "moshi.latency": {
+      "question": "What latency did the original Moshi paper report?",
+      "answer": "The authors reported 160 milliseconds theoretical latency and approximately 200 milliseconds in practice; these are paper-specific figures, not guarantees for this agent.",
+      "aliases": [
+        "What is Moshi’s reported latency?",
+        "How fast was Moshi in the paper?"
+      ],
+      "evidence_refs": [
+        {
+          "source_id": "moshi",
+          "section": "Abstract"
+        }
+      ]
+    },
+    "qwen25_omni.thinker_talker": {
+      "question": "How do the Thinker and Talker interact in Qwen2.5-Omni?",
+      "answer": "The Thinker generates text and supplies contextual hidden representations that the Talker uses to generate audio tokens.",
+      "aliases": [
+        "What does the Talker receive from the Thinker?",
+        "Explain the Qwen2.5-Omni Thinker Talker architecture."
+      ],
+      "evidence_refs": [
+        {
+          "source_id": "qwen25_omni",
+          "section": "Abstract"
+        }
+      ]
+    },
+    "qwen25_omni.streaming_encoder": {
+      "question": "How does Qwen2.5-Omni support streaming multimodal input?",
+      "answer": "Its audio and visual encoders use block-wise processing.",
+      "aliases": [
+        "How do Qwen2.5-Omni encoders stream?"
+      ],
+      "evidence_refs": [
+        {
+          "source_id": "qwen25_omni",
+          "section": "Abstract"
+        }
+      ]
+    },
+    "kimi_audio.representation": {
+      "question": "What input and output representation does Kimi-Audio use?",
+      "answer": "The report describes continuous input features and discrete output tokens in its LLM-based architecture.",
+      "aliases": [
+        "Does Kimi-Audio use continuous embeddings or discrete tokens?"
+      ],
+      "evidence_refs": [
+        {
+          "source_id": "kimi_audio",
+          "section": "Abstract"
+        }
+      ]
+    },
+    "kimi_audio.tokenizer": {
+      "question": "What audio tokenizer rate is reported for Kimi-Audio?",
+      "answer": "12.5 Hz.",
+      "aliases": [
+        "How many audio tokens per second does Kimi-Audio tokenizer operate at?"
+      ],
+      "evidence_refs": [
+        {
+          "source_id": "kimi_audio",
+          "section": "Abstract"
+        }
+      ]
+    },
+    "kimi_audio.training": {
+      "question": "How much audio pretraining data does Kimi-Audio report?",
+      "answer": "More than 13 million hours, covering speech, sound and music.",
+      "aliases": [
+        "What is the reported size of Kimi-Audio pretraining audio data?"
+      ],
+      "evidence_refs": [
+        {
+          "source_id": "kimi_audio",
+          "section": "Abstract"
+        }
+      ]
+    },
+    "qwen3_omni.architecture": {
+      "question": "What architecture does Qwen3-Omni use?",
+      "answer": "A mixture-of-experts Thinker–Talker architecture for multimodal perception and generation.",
+      "aliases": [
+        "Is Qwen3-Omni a Thinker Talker MoE?",
+        "What is the Qwen3-Omni architecture?"
+      ],
+      "evidence_refs": [
+        {
+          "source_id": "qwen3_omni",
+          "section": "Abstract"
+        }
+      ]
+    },
+    "af3.scope": {
+      "question": "What audio domains does Audio Flamingo 3 target?",
+      "answer": "Audio comprehension and reasoning over speech, sound and music.",
+      "aliases": [
+        "What can Audio Flamingo 3 understand?"
+      ],
+      "evidence_refs": [
+        {
+          "source_id": "af3",
+          "section": "Abstract"
+        }
+      ]
+    },
+    "af_next.duration": {
+      "question": "How much audio can Audio Flamingo Next process according to its report?",
+      "answer": "The paper describes support for audio inputs up to 30 minutes.",
+      "aliases": [
+        "What is Audio Flamingo Next’s maximum reported audio duration?",
+        "Can AF-Next handle long recordings?"
+      ],
+      "evidence_refs": [
+        {
+          "source_id": "af_next",
+          "section": "Abstract"
+        }
+      ]
+    },
+    "af_next.temporal": {
+      "question": "What is Temporal Audio Chain-of-Thought in Audio Flamingo Next?",
+      "answer": "It links intermediate reasoning to timestamps within long audio for temporal grounding.",
+      "aliases": [
+        "How does Audio Flamingo Next ground reasoning in time?"
+      ],
+      "evidence_refs": [
+        {
+          "source_id": "af_next",
+          "section": "Abstract"
+        }
+      ]
+    },
+    "minicpm_o45.omni_flow": {
+      "question": "What is Omni-Flow in MiniCPM-o 4.5?",
+      "answer": "A streaming framework that aligns multimodal inputs and outputs on a shared time axis, enabling concurrent perception and response.",
+      "aliases": [
+        "How does MiniCPM-o 4.5 support full duplex?",
+        "Explain Omni-Flow."
+      ],
+      "evidence_refs": [
+        {
+          "source_id": "minicpm_o45",
+          "section": "Abstract"
+        }
+      ]
+    },
+    "minicpm_o45.proactive": {
+      "question": "What proactive behavior does MiniCPM-o 4.5 describe?",
+      "answer": "The authors describe the ability to issue comments or reminders based on continuous understanding of the live scene.",
+      "aliases": [
+        "Can MiniCPM-o 4.5 initiate interaction?"
+      ],
+      "evidence_refs": [
+        {
+          "source_id": "minicpm_o45",
+          "section": "Abstract"
+        }
+      ]
+    },
+    "mmau.scope": {
+      "question": "What does MMAU evaluate?",
+      "answer": "Audio understanding and reasoning over speech, environmental sound and music, including information extraction and tasks requiring domain expertise.",
+      "aliases": [
+        "What is the purpose of MMAU?",
+        "What audio modalities are covered by MMAU?"
+      ],
+      "evidence_refs": [
+        {
+          "source_id": "mmau",
+          "section": "Abstract"
+        }
+      ]
+    },
+    "mmau.size": {
+      "question": "How many audio examples are in the original MMAU benchmark?",
+      "answer": "10,000 audio clips paired with human-annotated questions and answers.",
+      "aliases": [
+        "How large is MMAU?"
+      ],
+      "evidence_refs": [
+        {
+          "source_id": "mmau",
+          "section": "Abstract"
+        }
+      ]
+    },
+    "audiobench.scope": {
+      "question": "What three aspects does AudioBench evaluate?",
+      "answer": "Speech comprehension, audio-scene comprehension and paralinguistic voice understanding.",
+      "aliases": [
+        "What is measured by AudioBench?",
+        "What are the three AudioBench evaluation categories?"
+      ],
+      "evidence_refs": [
+        {
+          "source_id": "audiobench",
+          "section": "Abstract"
+        }
+      ]
+    },
+    "audiobench.size": {
+      "question": "How many tasks and datasets are described in AudioBench?",
+      "answer": "Eight tasks and 26 datasets.",
+      "aliases": [
+        "How many tasks are in AudioBench?",
+        "What is the size of AudioBench?"
+      ],
+      "evidence_refs": [
+        {
+          "source_id": "audiobench",
+          "section": "Abstract"
+        }
+      ]
+    }
+  }
+}
