@@ -49,8 +49,8 @@ const client = new QueryClient({
   defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } },
 });
 const pages = [
-  ["Overview", LayoutDashboard],
   ["Agent Playground", AudioLines],
+  ["Overview", LayoutDashboard],
   ["Architecture Explorer", Workflow],
   ["Execution Debugger", GitBranch],
   ["State Explorer", Database],
@@ -161,12 +161,14 @@ function App() {
           {pages.map(([name, I]) => (
             <button
               key={name}
-              title={name}
+              title={name === "Agent Playground" ? "Calls" : name}
               className={page === name ? "active" : ""}
               onClick={() => go(name)}
             >
               <I size={17} />
-              {!collapsed && <span>{name}</span>}
+              {!collapsed && (
+                <span>{name === "Agent Playground" ? "Calls" : name}</span>
+              )}
             </button>
           ))}
         </div>
@@ -186,7 +188,7 @@ function App() {
             <Icon size={14} />
             <span>Workspace</span>
             <ChevronRight size={12} />
-            <strong>{page}</strong>
+            <strong>{page === "Agent Playground" ? "Calls" : page}</strong>
           </div>
           <div>
             <span className={"dot " + (connected ? "" : "off")} />

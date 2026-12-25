@@ -866,3 +866,144 @@ async def test_exhausted_pending_messages_do_not_starve_later_recovery(component
         assert remaining["pending"] == 200
     finally:
         await runtime.close()
+
+
+@pytest.mark.asyncio
+async def test_progressive_local_lookup_runs_once_and_reuses_on_commit(
+    components, monkeypatch
+):
+    from voice_agent.voice import pcm_wav
+
+    store, _, _, plugin, _, _, cfg, engine, agent = components
+    session = store.session()["id"]
+    allowed = (plugin.plugin_id, "research.qa.retrieve")
+    agent.voice_handoff.allowed = frozenset({allowed})
+    calls, emitted = [], []
+    execute = plugin.execute
+
+    def observed(*args, **kwargs):
+        calls.append(args[1]["knowledge_key"])
+        return execute(*args, **kwargs)
+
+    monkeypatch.setattr(plugin, "execute", observed)
+
+    async def snapshot(question, revision=1):
+        decisions = agent.selector.select({"objectives": [question]}, "", {})
+        return await agent.voice_handoff.prepare(
+            session,
+            {"draft_id": "draft", "revision": revision},
+            {"candidates": [d.model_dump() for d in decisions]},
+            lambda: True,
+            lambda k, v: emitted.append(k),
+        )
+
+    first = await snapshot("What latency did the original Moshi paper report?")
+    repeat = await snapshot("What latency did the original Moshi paper report?")
+    resumed = await snapshot("What latency did the original Moshi paper report?", 2)
+    assert resumed == first
+    assert first["status"] == "ready" and first == repeat
+    assert calls == ["moshi.latency"]
+    assert not store.turns() and not agent.repository.list(session_id=session)
+    assert not agent.responses.list()
+    corrected = await snapshot("How does Moshi achieve full-duplex interaction?", 2)
+    assert corrected["handoff_id"] != first["handoff_id"]
+    assert "VOICE_HANDOFF_SUPERSEDED" in emitted
+    assert calls == ["moshi.latency", "moshi.duplex"]
+
+    out = await engine.execute(
+        session,
+        Input(audio=pcm_wav(bytes(32000)), boundary="automatic_turn"),
+        cfg,
+        revision=2,
+        call_draft_id="draft",
+    )
+    assert out["turn"]["call_draft_id"] == "draft"
+    result = await agent.consume(out["turn"])
+    assert calls == ["moshi.latency", "moshi.duplex"]
+    assert (
+        len(result["tasks"]) == len(result["results"]) == len(result["responses"]) == 1
+    )
+    assert result["results"][0]["result_payload"]["knowledge_key"] == "moshi.duplex"
+
+
+@pytest.mark.asyncio
+async def test_progressive_handoff_rejects_stale_result_and_unapproved_route(
+    components, monkeypatch
+):
+    store, _, _, plugin, _, _, _, _, agent = components
+    session = store.session()["id"]
+    agent.voice_handoff.allowed = frozenset(
+        {(plugin.plugin_id, "research.qa.retrieve")}
+    )
+    valid = True
+    calls, emitted = [], []
+    execute = plugin.execute
+
+    def observed(*args, **kwargs):
+        nonlocal valid
+        calls.append(args[0])
+        valid = False
+        return execute(*args, **kwargs)
+
+    monkeypatch.setattr(plugin, "execute", observed)
+
+    async def snapshot(question):
+        ds = agent.selector.select({"objectives": [question]}, "", {})
+        return await agent.voice_handoff.prepare(
+            session,
+            {"draft_id": "draft", "revision": 1},
+            {"candidates": [d.model_dump() for d in ds]},
+            lambda: valid,
+            lambda k, v: emitted.append(k),
+        )
+
+    assert await snapshot("Book a flight") is None
+    assert not calls
+    assert await snapshot("How does Moshi achieve full-duplex interaction?") is None
+    assert emitted == ["VOICE_HANDOFF_STARTED"]
+    assert agent.voice_handoff.status(session, "draft") is None
+    assert not agent.repository.list(session_id=session)
+
+
+@pytest.mark.asyncio
+async def test_progressive_handoff_is_not_consumed_by_another_draft(
+    components, monkeypatch
+):
+    from voice_agent.voice import pcm_wav
+
+    store, _, _, plugin, _, _, cfg, engine, agent = components
+    session = store.session()["id"]
+    agent.voice_handoff.allowed = frozenset(
+        {(plugin.plugin_id, "research.qa.retrieve")}
+    )
+    calls = []
+    execute = plugin.execute
+
+    def observed(*args, **kwargs):
+        calls.append(args[1]["knowledge_key"])
+        return execute(*args, **kwargs)
+
+    monkeypatch.setattr(plugin, "execute", observed)
+    decisions = agent.selector.select(
+        {"objectives": ["How does Moshi achieve full-duplex interaction?"]}, "", {}
+    )
+    ready = await agent.voice_handoff.prepare(
+        session,
+        {"draft_id": "new-call-draft", "revision": 1},
+        {"candidates": [decision.model_dump() for decision in decisions]},
+        lambda: True,
+        lambda *_: None,
+    )
+    assert ready["status"] == "ready"
+    # A delayed outbox turn can share a session and revision with a new call.
+    # The identical read-only result does not grant it ownership of that draft.
+    committed = await engine.execute(
+        session,
+        Input(audio=pcm_wav(bytes(32000)), boundary="automatic_turn"),
+        cfg,
+        revision=1,
+        call_draft_id="previous-call-draft",
+    )
+    await agent.consume(committed["turn"])
+    assert calls == ["moshi.duplex", "moshi.duplex"]
+    assert agent.voice_handoff.status(session, "new-call-draft")["status"] == "ready"

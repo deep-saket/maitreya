@@ -1,9 +1,10 @@
 import { useCallback, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Plus, RefreshCw } from "lucide-react";
+import { RefreshCw } from "lucide-react";
 import { api } from "../api";
 import { AssistantResponses } from "../AssistantResponses";
 import { ContinuousVoice } from "../ContinuousVoice";
+import { CallHistory } from "../CallHistory";
 import type { components } from "../generated/api";
 import { useStudio } from "../store";
 import { Badge, ErrorBox, Json, Panel, useData } from "../ui";
@@ -13,7 +14,6 @@ import { ManualPlayground } from "./ManualPlayground";
 type Readiness = components["schemas"]["PlaygroundReadiness"];
 type Role = components["schemas"]["RoleReadiness"];
 type Settings = components["schemas"]["Settings"];
-type Turn = components["schemas"]["CommittedUnderstandingState"];
 type Profile = { understanding: string; vad: string; turn: string };
 const roleKeys = [
   "audio_understanding",
@@ -32,7 +32,9 @@ export function VoicePlayground() {
   const client = useQueryClient();
   const settings = useData("/settings");
   const sessions = useData("/sessions");
-  const turns = useData(session ? `/sessions/${session}/turns` : "/turns");
+  const [callId, setCallId] = useState("");
+  const [retainAudio, setRetainAudio] = useState(false);
+  const [progressiveReplies, setProgressiveReplies] = useState(true);
   const [overrides, setOverrides] = useState<Record<string, string>>({});
   const [active, setActive] = useState(false);
   const [manualActive, setManualActive] = useState(false);
@@ -105,115 +107,19 @@ export function VoicePlayground() {
         : gatewayDown
           ? "The DGX Foundation gateway is unreachable. Restore its connection, then click Check connection."
           : !data?.can_start_voice
-            ? "Voice is not ready. The connection panel lists what needs attention."
+            ? "Voice is not ready. Open Developer tools to see what needs attention."
             : "";
 
   return (
     <>
       <div className="hero">
         <div>
-          <span className="eyebrow">VOICE CONVERSATION / LIVE ACTIVITY</span>
-          <h1>Agent playground</h1>
-          <p>
-            Talk through your microphone, read the agent’s response, and follow
-            each processing step here.
-          </p>
+          <span className="eyebrow">MAITREYA</span>
+          <h1>Calls</h1>
+          <p>Talk to Maitreya, then revisit what it understood and did.</p>
         </div>
-        <button
-          disabled={controlsLocked || saving}
-          onClick={async () => {
-            try {
-              selectSession((await api("/sessions", {})).id);
-              await client.invalidateQueries();
-            } catch (failure) {
-              setError(failure);
-            }
-          }}
-        >
-          <Plus size={14} />
-          New session
-        </button>
       </div>
       <ErrorBox error={error || readiness.error} />
-      <Panel
-        title="Connection"
-        action={
-          <button
-            disabled={controlsLocked || readiness.isFetching}
-            onClick={() => void refresh()}
-          >
-            <RefreshCw size={14} />
-            {readiness.isFetching ? "Checking…" : "Check connection"}
-          </button>
-        }
-      >
-        <div className="voice-connection">
-          <div className="row between">
-            <strong>
-              {gatewayDown
-                ? "DGX model connection unavailable"
-                : data?.gateway.status === "connected"
-                  ? "Foundation gateway reachable"
-                  : "Checking Foundation gateway"}
-            </strong>
-            <Badge>{data?.gateway.status ?? "checking"}</Badge>
-          </div>
-          <p>
-            {gatewayDown
-              ? "The studio is running on this Mac, but it cannot reach the Foundation gateway. No model inventory is available, so microphone capture cannot start."
-              : (data?.gateway.reason ??
-                "Checking the configured gateway and required model roles.")}
-          </p>
-          {data && !gatewayDown && (
-            <div className="voice-role-list">
-              {roleKeys.map((key) => {
-                const role = data.roles[key];
-                return (
-                  <div className="service" key={key}>
-                    <span>{role.label}</span>
-                    <span>{role.name ?? role.reason}</span>
-                    <Badge>
-                      {role.status === "ready"
-                        ? role.inference_status === "verified"
-                          ? "inference verified"
-                          : "registry ready · inference unverified"
-                        : role.status.replaceAll("_", " ")}
-                    </Badge>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-          {data?.coordination.status === "unavailable" && (
-            <div className="notice padded">
-              <strong>Task responses are blocked by coordination.</strong>
-              <p>{data.coordination.reason}</p>
-              <button
-                disabled={controlsLocked || saving || !settings.data}
-                onClick={() =>
-                  void updateSettings({ event_transport: "inprocess" })
-                }
-              >
-                Use standalone coordination
-              </button>
-            </div>
-          )}
-          {data && !gatewayDown && data.blocking_reasons.length > 0 && (
-            <ul>
-              {data.blocking_reasons.map((reason) => (
-                <li key={reason}>{reason}</li>
-              ))}
-            </ul>
-          )}
-          {data && (
-            <p className="caption">
-              This check reads gateway health and model registry metadata. It
-              does not run inference. Successful requests are reported
-              separately.
-            </p>
-          )}
-        </div>
-      </Panel>
       {settings.data?.context_provider === "fixture" && (
         <div className="notice padded">
           <strong>Developer test context is active: Travel fixture.</strong>
@@ -229,27 +135,143 @@ export function VoicePlayground() {
           </button>
         </div>
       )}
+      <label className="call-recording-choice">
+        <input
+          type="checkbox"
+          checked={progressiveReplies}
+          disabled={controlsLocked}
+          onChange={(event) => setProgressiveReplies(event.target.checked)}
+        />
+        Progressive replies
+        <span className="caption">
+          Prepare acknowledgments and short responses from speech chunks. This
+          does not save microphone audio.
+        </span>
+      </label>
+      <label className="call-recording-choice">
+        <input
+          type="checkbox"
+          checked={retainAudio}
+          disabled={controlsLocked}
+          onChange={(event) => setRetainAudio(event.target.checked)}
+        />
+        Save microphone audio for playback
+        <span className="caption">
+          Off by default. Without this, only text and processing history are
+          saved.
+        </span>
+      </label>
       <ContinuousVoice
         understandingId={profile.understanding}
         profile={{ vad: profile.vad, turn: profile.turn }}
         blockedReason={startReason}
         onActiveChange={onActiveChange}
+        archiveCall
+        retainAudio={retainAudio}
+        progressiveReplies={progressiveReplies}
+        onCallStarted={setCallId}
       />
-      <div className="voice-conversation-grid">
-        <AssistantResponses session={session} />
-        <VoiceActivity session={session} />
-      </div>
+      <CallHistory active={active} currentCallId={callId} />
       <details className="developer-tools">
-        <summary>
-          Developer tools: configuration, typed input and manual recording
-        </summary>
+        <summary>Developer tools</summary>
         <p className="padded">
-          These controls are for isolated input experiments and explicit model
-          selection. The microphone conversation above uses the listed
-          compatible role IDs, pinned when the call starts.
+          Change deployments, test typed or uploaded input, or inspect raw
+          events. A call pins its deployment choices until it ends.
         </p>
+        <Panel
+          title="Connection"
+          action={
+            <button
+              disabled={controlsLocked || readiness.isFetching}
+              onClick={() => void refresh()}
+            >
+              <RefreshCw size={14} />
+              {readiness.isFetching ? "Checking…" : "Check connection"}
+            </button>
+          }
+        >
+          <div className="voice-connection">
+            <div className="row between">
+              <strong>
+                {gatewayDown
+                  ? "DGX model connection unavailable"
+                  : data?.gateway.status === "connected"
+                    ? "Foundation gateway reachable"
+                    : "Checking Foundation gateway"}
+              </strong>
+              <Badge>{data?.gateway.status ?? "checking"}</Badge>
+            </div>
+            <p>
+              {gatewayDown
+                ? "The studio is running on this Mac, but it cannot reach the Foundation gateway. No model inventory is available, so microphone capture cannot start."
+                : (data?.gateway.reason ??
+                  "Checking the configured gateway and required model roles.")}
+            </p>
+            {data && !gatewayDown && (
+              <div className="voice-role-list">
+                {roleKeys.map((key) => {
+                  const role = data.roles[key];
+                  return (
+                    <div className="service" key={key}>
+                      <span>{role.label}</span>
+                      <span>{role.name ?? role.reason}</span>
+                      <Badge>
+                        {role.status === "ready"
+                          ? role.inference_status === "verified"
+                            ? "inference verified"
+                            : "registry ready · inference unverified"
+                          : role.status.replaceAll("_", " ")}
+                      </Badge>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+            {data?.coordination.status === "unavailable" && (
+              <div className="notice padded">
+                <strong>Task responses are blocked by coordination.</strong>
+                <p>{data.coordination.reason}</p>
+                <button
+                  disabled={controlsLocked || saving || !settings.data}
+                  onClick={() =>
+                    void updateSettings({ event_transport: "inprocess" })
+                  }
+                >
+                  Use standalone coordination
+                </button>
+              </div>
+            )}
+            {data && !gatewayDown && data.blocking_reasons.length > 0 && (
+              <ul>
+                {data.blocking_reasons.map((reason) => (
+                  <li key={reason}>{reason}</li>
+                ))}
+              </ul>
+            )}
+            {data && (
+              <p className="caption">
+                This check reads gateway health and model registry metadata. It
+                does not run inference. Successful requests are reported
+                separately.
+              </p>
+            )}
+          </div>
+        </Panel>
         <Panel title="Advanced voice configuration">
           <div className="settings-form">
+            <button
+              disabled={controlsLocked || saving}
+              onClick={async () => {
+                try {
+                  selectSession((await api("/sessions", {})).id);
+                  await client.invalidateQueries();
+                } catch (failure) {
+                  setError(failure);
+                }
+              }}
+            >
+              New session
+            </button>
             <label>
               Conversation session
               <select
@@ -315,34 +337,16 @@ export function VoicePlayground() {
           value={data}
           title="Connection checks and exact role identities"
         />
+        {session && (
+          <details className="call-diagnostics">
+            <summary>Raw activity and response metadata</summary>
+            <div className="voice-conversation-grid">
+              <AssistantResponses session={session} />
+              <VoiceActivity session={session} />
+            </div>
+          </details>
+        )}
       </details>
-      {session && (
-        <Panel title="Committed understanding">
-          <div className="turns">
-            {(turns.data ?? []).map((turn: Turn) => (
-              <article className="turn" key={turn.turn_id}>
-                <div className="row between">
-                  <h3>{turn.semantic.intent}</h3>
-                  <Badge>committed</Badge>
-                </div>
-                <p>{turn.semantic.objectives.join(" · ")}</p>
-                <button
-                  disabled={controlsLocked}
-                  onClick={() =>
-                    useStudio.getState().selectTrace(turn.trace_id)
-                  }
-                >
-                  Inspect trace
-                </button>
-                <details>
-                  <summary>Understanding details</summary>
-                  <Json value={turn} />
-                </details>
-              </article>
-            ))}
-          </div>
-        </Panel>
-      )}
     </>
   );
 }

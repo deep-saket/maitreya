@@ -27,6 +27,7 @@ from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
 from voice_agent.architecture import registry
 from voice_agent.backend import (
     agent_api,
+    call_history,
     inspection_api,
     playground_readiness,
     prompt_api,
@@ -36,10 +37,11 @@ from voice_agent.backend.api_contracts import (
     PlaygroundInput,
     ReplayRequest,
     SettingsPatch,
+    VoiceSessionOptions,
 )
 from voice_agent.backend.catalogue_api import catalogue_router
 from voice_agent.backend.evaluation import evaluation_router
-from voice_agent.backend.security import BodyLimitMiddleware
+from voice_agent.backend.security import BodyLimitMiddleware, StudioAccess
 from voice_agent.contracts import (
     CommittedUnderstandingState,
     EventEnvelope,
@@ -64,18 +66,17 @@ from voice_agent.plugins.audio_llm_research_demo.knowledge_repository import (
     KnowledgeRepository,
 )
 from voice_agent.prompts.registry import PromptRegistry
+from voice_agent.response.early import handoff_speech
+from voice_agent.response.schemas import EarlyResponseContext, EarlySpeechCandidate
 from voice_agent.storage import Store, now, redact, uid
+from voice_agent.voice_preliminary import is_listener_instruction
 
 ROOT = Path(__file__).resolve().parents[4]
 load_dotenv(ROOT / ".env")
 os.environ["LANGSMITH_TRACING"] = "false"
 os.environ["LANGCHAIN_TRACING_V2"] = "false"
-ORIGINS = {
-    "http://127.0.0.1:5173",
-    "http://localhost:5173",
-    "http://127.0.0.1:8000",
-    "http://localhost:8000",
-}
+ACCESS_POLICY = StudioAccess(public_origin=os.getenv("STUDIO_PUBLIC_ORIGIN"))
+ORIGINS = set(ACCESS_POLICY.origins)
 
 
 @asynccontextmanager
@@ -83,6 +84,7 @@ async def lifespan(app):
     path = os.getenv("STUDIO_DB", str(ROOT / "studio.sqlite"))
     app.state.store = Store(path)
     research.initialize(app.state.store)
+    call_history.initialize_calls(app.state.store)
     app.state.prompts = PromptRegistry(app.state.store)
     app.state.gateway = FoundationGateway(app.state.prompts)
     app.state.catalogue_repository = KnowledgeRepository(path + ".catalogue")
@@ -111,6 +113,10 @@ async def lifespan(app):
             emit=app.state.engine.emit,
             get_settings=settings,
             checkpointer=saver,
+            voice_handoff_capabilities={
+                ("audio_llm_research_demo", "research.qa.retrieve"),
+                ("audio_llm_research_demo", "research.paper.retrieve"),
+            },
         )
 
         def capability_context(session_id, cfg):
@@ -141,6 +147,8 @@ async def lifespan(app):
         app.state.engine.on_input_started = input_started
 
         def voice_event(session_id, kind, state, revision):
+            if kind in ("SPEECH_STARTED", "TURN_ABORTED", "VOICE_SESSION_CLOSED"):
+                app.state.agent.voice_handoff.clear(session_id)
             if kind in (
                 "SPEECH_STARTED",
                 "TURN_FINISHED",
@@ -180,13 +188,30 @@ async def lifespan(app):
             agent = app.state.agent
             draft_id = state["draft_turn_id"]
             before = agent.voice_draft(session_id, draft_id)
+            controller = app.state.voice_controllers.get(session_id)
             context = {
                 "accepted_draft": before["objective"] if before else None,
+                "previous_heard_fragment": before.get("heard_fragment")
+                if before
+                else None,
+                "previous_handoff": agent.voice_handoff.status(session_id, draft_id),
                 "enabled_capabilities": [
                     d.capability_id
                     for d in agent.registry.definitions(enabled_only=True)[:8]
                 ],
             }
+            snapshot_boundary = {
+                key: state[key]
+                for key in (
+                    "snapshot_input_start_ms",
+                    "snapshot_input_end_ms",
+                    "snapshot_input_mode",
+                    "previous_processed_ms",
+                )
+                if key in state
+            }
+            if snapshot_boundary.get("snapshot_input_mode") == "delta":
+                context["audio_slice"] = snapshot_boundary
             started = time.monotonic()
             model = await app.state.gateway.understand(
                 Input(
@@ -199,6 +224,12 @@ async def lifespan(app):
             if not valid():
                 return None
             proposal = redact(model["proposal"])
+            if is_listener_instruction(proposal.get("objective") or ""):
+                proposal = {
+                    "operation": "no_change",
+                    "objective": None,
+                    "acknowledgment": None,
+                }
             change = agent.apply_voice_proposal(
                 session_id,
                 draft_id,
@@ -222,12 +253,14 @@ async def lifespan(app):
                     "draft": after,
                     "state_version": after["version"],
                     "proposal": proposal,
+                    **snapshot_boundary,
                     "decision": change["applied"],
                     "turn_revision": revision,
                     "prompt": model.get("prompt"),
                     "model": model.get("model"),
                     "context_snapshot": context,
                     "gateway_request_id": model.get("gateway_request_id"),
+                    "listener_clip_id": state.get("listener_clip_id"),
                 },
                 started,
                 event_type="VOICE_DRAFT_PROPOSAL",
@@ -251,11 +284,67 @@ async def lifespan(app):
                     "semantic": semantic,
                 }
             )
+
+            def report_handoff(event_type, details):
+                controller = app.state.voice_controllers.get(session_id)
+                if (
+                    controller
+                    and valid()
+                    and event_type
+                    in {
+                        "VOICE_HANDOFF_STARTED",
+                        "VOICE_HANDOFF_READY",
+                        "VOICE_HANDOFF_SUPERSEDED",
+                        "VOICE_HANDOFF_FAILED",
+                    }
+                ):
+                    key = details.get("handoff_id") if details else None
+                    if speech := handoff_speech(event_type, details):
+                        controller.note_progress(
+                            speech[0], revision, speech[1], speech[2], state
+                        )
+                    elif key:
+                        controller.progress.discard(key)
+                app.state.engine.emit(
+                    state,
+                    "voice-handoff",
+                    "completed",
+                    {},
+                    {
+                        "audio_boundary_ms": state["audio_boundary_ms"],
+                        "draft_id": draft_id,
+                        "turn_revision": revision,
+                        **details,
+                    },
+                    started,
+                    event_type=event_type,
+                    module_id="module-2",
+                )
+
+            handoff = await agent.voice_handoff.prepare(
+                session_id, after, candidates, valid, report_handoff
+            )
+            if controller and valid():
+                planner = agent.responses.early
+                response_context = planner.snapshot(
+                    session_id,
+                    draft_id=draft_id,
+                    revision=revision,
+                    chunk_id=f"{draft_id}:{revision}:{state['audio_boundary_ms']}",
+                    audio_boundary_ms=state["audio_boundary_ms"],
+                    objective=objective,
+                    heard_fragment=proposal.get("heard_fragment"),
+                    route_decisions=candidates.get("candidates", []),
+                    handoff=agent.voice_handoff.preview(session_id, draft_id, revision),
+                    configuration=cfg.model_dump(),
+                )
+                controller.prepare_early_response(planner, response_context, state)
             return {
                 "semantic": semantic,
                 "draft": after,
                 "proposal": proposal,
                 "candidates": candidates,
+                "handoff": handoff,
             }
 
         app.state.engine.on_provisional = provisional
@@ -286,7 +375,7 @@ app.add_middleware(BodyLimitMiddleware)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=list(ORIGINS),
-    allow_methods=["GET", "POST", "PATCH"],
+    allow_methods=["GET", "POST", "PATCH", "DELETE"],
     allow_headers=["Content-Type"],
 )
 
@@ -294,8 +383,8 @@ app.add_middleware(
 @app.middleware("http")
 async def local_security(request: Request, call_next):
     host = request.url.hostname
-    if host not in ("localhost", "127.0.0.1", "::1", "testserver"):
-        return JSONResponse({"detail": "Loopback access only."}, status_code=403)
+    if not ACCESS_POLICY.allows_host(host, request.headers.get("host")):
+        return JSONResponse({"detail": "Studio host denied."}, status_code=403)
     if request.method in ("POST", "PATCH", "DELETE") and request.headers.get(
         "origin"
     ) not in ORIGINS | {None}:
@@ -395,7 +484,7 @@ async def health():
         )[0]["count"],
         "trace_count": store().rows("SELECT COUNT(*) AS count FROM traces")[0]["count"],
         "inference_mode": "complete-turn",
-        "assistant_speech": "not implemented",
+        "assistant_speech": "optional Foundation TTS with browser PCM playback; runtime verification required",
     }
 
 
@@ -427,7 +516,7 @@ async def capabilities():
         "microphone": "manual complete-turn capture",
         "continuous_call": "experimental automatic acoustic endpointing and manual boundaries",
         "streaming_speech_adapter": "implemented; per-deployment verification is shown in model inventory",
-        "tts": "not implemented",
+        "tts": "implemented for published voice replies through pinned Foundation streaming_tts",
         "full_duplex": "not implemented",
         "incremental_prefill": "unsupported",
         "cache_reuse": "unsupported",
@@ -751,6 +840,9 @@ async def contracts():
             NeuralContextReference,
             StateMutation,
             EventEnvelope,
+            EarlyResponseContext,
+            EarlySpeechCandidate,
+            VoiceSessionOptions,
             ExecutionResult,
         )
     }
@@ -759,7 +851,7 @@ async def contracts():
 @app.websocket("/api/v1/ws/telemetry")
 async def telemetry(ws: WebSocket):
     if (
-        ws.url.hostname not in ("localhost", "127.0.0.1", "::1", "testserver")
+        not ACCESS_POLICY.allows_host(ws.url.hostname, ws.headers.get("host"))
         or ws.headers.get("origin") not in ORIGINS
     ):
         return await ws.close(code=1008)
@@ -811,7 +903,7 @@ async def telemetry(ws: WebSocket):
 @app.websocket("/api/v1/ws/audio/{session_id}")
 async def audio_socket(ws: WebSocket, session_id: str):
     if (
-        ws.url.hostname not in ("localhost", "127.0.0.1", "::1", "testserver")
+        not ACCESS_POLICY.allows_host(ws.url.hostname, ws.headers.get("host"))
         or ws.headers.get("origin") not in ORIGINS
     ):
         return await ws.close(code=1008)
@@ -885,17 +977,23 @@ async def continuous_voice(ws: WebSocket, session_id: str):
     from contextlib import suppress
 
     from voice_agent.voice import VoiceController
+    from voice_agent.voice_speaker import VoiceSpeaker
 
     if (
-        ws.url.hostname not in ("localhost", "127.0.0.1", "::1", "testserver")
+        not ACCESS_POLICY.allows_host(ws.url.hostname, ws.headers.get("host"))
         or ws.headers.get("origin") not in ORIGINS
     ):
         return await ws.close(code=1008)
     await ws.accept()
     controller = None
+    speaker = None
     worker = None
     sequence = 0
     last_timestamp = -1
+    recording = None
+    archived = False
+    received_pcm_bytes = 0
+    recording_status = "interrupted"
     try:
         existing = await session(session_id)
         if existing["status"] == "closed":
@@ -915,24 +1013,77 @@ async def continuous_voice(ws: WebSocket, session_id: str):
             await app.state.gateway.select(first[field], modalities, capability)
         if session_id in app.state.voice_sessions:
             raise ValueError("This session already has an active voice connection.")
+        options = VoiceSessionOptions.model_validate(
+            {
+                key: first[key]
+                for key in VoiceSessionOptions.model_fields
+                if key in first
+            }
+        )
+        retain_audio = options.retain_call
+        call_settings = settings()
+        progressive = (
+            options.progressive_replies
+            if options.progressive_replies is not None
+            else call_settings.partial_understanding_enabled
+            or options.archive_call
+            or retain_audio
+        )
+        snapshot_input_mode = options.snapshot_input_mode or (
+            "delta" if progressive else "cumulative"
+        )
+        if retain_audio or options.archive_call:
+            if store().rows(
+                "SELECT id FROM traces WHERE session_id=? LIMIT 1", (session_id,)
+            ):
+                raise ValueError("A saved call requires a new conversation session.")
+            call_history.start_recording(store(), session_id)
+            archived = True
+            if retain_audio:
+                recording = bytearray()
         app.state.voice_sessions[session_id] = ws
+        speaker = (
+            VoiceSpeaker(app.state.engine, app.state.gateway, ws.send_json)
+            if options.speak_replies
+            else None
+        )
         controller = VoiceController(
             app.state.engine,
             app.state.gateway,
             session_id,
-            settings(),
+            Settings.model_validate(
+                {
+                    **call_settings.model_dump(),
+                    "partial_understanding_enabled": progressive,
+                    "partial_understanding_interval_seconds": 2.0
+                    if progressive
+                    else call_settings.partial_understanding_interval_seconds,
+                    "partial_understanding_min_audio_seconds": 1.0
+                    if progressive
+                    else call_settings.partial_understanding_min_audio_seconds,
+                }
+            ),
             first["vad_id"],
             first["turn_id"],
             first["understanding_id"],
             ws.send_json,
+            speaker=speaker,
+            snapshot_input_mode=snapshot_input_mode,
+            listener_recorder=call_history.listener_recorder(store(), session_id)
+            if recording is not None
+            else None,
         )
         app.state.voice_controllers[session_id] = controller
+        if speaker:
+            speaker.prewarm()
         worker = asyncio.create_task(controller.run())
         await ws.send_json(
             {
                 "type": "ready",
                 "schema_version": 1,
                 "format": "pcm16le",
+                "progressive_replies": progressive,
+                "partial_interval_seconds": controller.configuration.partial_understanding_interval_seconds,
                 "sample_rate": 16000,
                 "frame_ms": 40,
                 "automatic_endpointing": True,
@@ -965,7 +1116,46 @@ async def continuous_voice(ws: WebSocket, session_id: str):
                     raise ValueError("Use 40 ms / 1280-byte PCM16 frames.")
                 sequence += 1
                 last_timestamp = timestamp
+                if recording is not None:
+                    if len(recording) + len(chunk) > call_history.MAX_CALL_PCM_BYTES:
+                        recording_status = "recording_limit"
+                        await controller.event(
+                            "CALL_RECORDING_LIMIT",
+                            {"reason": "20-minute recording limit"},
+                        )
+                        break
+                    recording.extend(chunk)
+                received_pcm_bytes += len(chunk)
                 controller.enqueue(chunk)
+            elif message.get("type") == "assistant_playback_timing":
+                playback_id = message.get("playback_id")
+                delay = message.get("schedule_delay_ms")
+                if (
+                    speaker
+                    and isinstance(playback_id, str)
+                    and len(playback_id) <= 64
+                    and type(delay) in {int, float}
+                    and 0 <= delay <= 30000
+                ):
+                    speaker.browser_scheduled(playback_id, delay)
+            elif message.get("type") == "assistant_playback_progress":
+                playback_id = message.get("playback_id")
+                played = message.get("played_ms")
+                queued = message.get("queued_ms")
+                status = message.get("status")
+                if (
+                    speaker
+                    and isinstance(playback_id, str)
+                    and len(playback_id) <= 64
+                    and type(played) is int
+                    and type(queued) is int
+                    and 0 <= played + queued <= 600000
+                    and played >= 0
+                    and queued >= 0
+                    and status in ("completed", "interrupted")
+                    and (status != "completed" or queued == 0)
+                ):
+                    speaker.browser_progress(playback_id, played, queued, status)
             elif message.get("type") == "simulated_playback":
                 controller.playback_simulated = message.get("active") is True
                 await controller.event(
@@ -973,6 +1163,7 @@ async def continuous_voice(ws: WebSocket, session_id: str):
                     {"simulation": True, "active": controller.playback_simulated},
                 )
             elif message.get("type") == "end":
+                recording_status = "completed"
                 break
             else:
                 raise ValueError("Unknown voice protocol message.")
@@ -982,12 +1173,24 @@ async def continuous_voice(ws: WebSocket, session_id: str):
         with suppress(RuntimeError, WebSocketDisconnect):
             await ws.send_json({"type": "error", "message": redact(str(e))})
     finally:
+        if speaker:
+            await speaker.close()
         if worker:
             worker.cancel()
             with suppress(asyncio.CancelledError, Exception):
                 await worker
         if controller:
             await controller.close()
+        if archived:
+            call_history.finish_recording(
+                store(),
+                session_id,
+                recording,
+                recording_status,
+                duration_ms=received_pcm_bytes // 32,
+            )
+        if recording is not None:
+            recording.clear()
         if app.state.voice_controllers.get(session_id) is controller:
             app.state.voice_controllers.pop(session_id, None)
         if app.state.voice_sessions.get(session_id) is ws:
@@ -996,6 +1199,7 @@ async def continuous_voice(ws: WebSocket, session_id: str):
             await ws.close()
 
 
+app.include_router(call_history.router)
 app.include_router(prompt_api.router)
 app.include_router(inspection_api.router)
 app.include_router(agent_api.router)

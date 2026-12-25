@@ -10,6 +10,10 @@ All paths converge on the shared `Engine` semantic contract in [core.py](../voic
 
 No input path fabricates a transcript or assistant audio. Browser microphone level is measured locally; VAD probability is unavailable when the selected gateway response exposes intervals without probabilities.
 
+Hearing snapshots extract an objective and optional heard fragment. Response speech is composed by Module 3 from that meaning and actual conversation/task context; it is not part of Module 1's hearing prompt. Calls can process chunks without recording. The controller retains its existing quiet-gap, revision and interruption authority. See [the response-owned speech decision](adr/0013-response-owned-early-speech.md).
+
+The backend remains bound to loopback. Optional [authenticated ngrok sharing](public-access.md) forwards only the studio port and uses one validated `STUDIO_PUBLIC_ORIGIN` for HTTP and all WebSocket guards. The browser uses the same public origin and WSS; the existing capture/controller/graph paths remain shared. Ngrok owns external authentication, while Foundation and Redis stay private.
+
 ## Automatic voice controller
 
 [voice.py](../voice_agent/src/voice_agent/voice.py) runs outside LangGraph. It owns the ingress queue, VAD window, pre-roll/active-turn buffers, pause state, pending finalization and revision guard. It selects exact Foundation VAD, acoustic turn and understanding deployments. VAD intervals establish speech activity; a configured pause triggers an acoustic turn check. A qualifying complete signal requests semantic understanding. Detected speech resumption invalidates pending uncommitted work.
@@ -29,3 +33,6 @@ VAD, acquisition and acoustic endpointing are not shown as actual LangGraph node
 Extend the existing controller and shared graph rather than adding another semantic pipeline. Before expanding agent behavior, close the real-audio acceptance gates in [implementation-status.md](implementation-status.md). Context Recorder/Builder, workflow selection, permissioned tools, dialogue, reply coordination, TTS and playback remain separate planned modules.
 
 Automatic endpointing uses a short VAD pause plus a pinned acoustic detector as the fast path. If that check is unsure, unavailable or exceeds three seconds, a longer VAD pause admits one compact semantic check on the same revision. Spoken input can resume and invalidate either check. Raw voice audio is not persisted by this policy.
+
+
+Automatic final audio interpretation uses a compact schema and short published dialogue context. It is bounded to 12 seconds per call (or the configured timeout if lower); timeout aborts the candidate without automatic retry, and the microphone stays open. Long-pause confirmation retains its separately versioned profile.

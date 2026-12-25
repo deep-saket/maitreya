@@ -168,7 +168,11 @@ class CapabilitySelector:
                 unresolved = (
                     bool(re.search(r"\b(that|it|its|this)\b", lower))
                     and resolved == text
+                    and not context.get("messages")
                 )
+                # A determiner alone is not evidence of missing context. The
+                # general writer has the conversation; it can resolve ordinary
+                # follow-ups or ask if the referent really is ambiguous.
                 if semantic.get("ambiguities") or unresolved:
                     decision.route, decision.reason = (
                         "NEEDS_CLARIFICATION",

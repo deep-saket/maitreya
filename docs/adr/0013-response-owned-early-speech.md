@@ -1,0 +1,17 @@
+# ADR0013: Response-owned early speech from chunk context
+
+Status: implemented, local verification complete; DGX qualification blocked on 25 December 2026.
+
+The user requested progressive acknowledgments and useful answer openings, and clarified that composing speech belongs in the response layer. The current executable owners are Module 1 hearing, Module 2 draft/task orchestration and Module 3 response composition. Existing quiet-gap arbitration, revision cancellation and browser playback receipts already worked; they were extended rather than replaced or renumbered.
+
+Module 1 now extracts an objective and optional `heard_fragment`. The legacy acknowledgment field remains compatible but the stock prompt no longer proposes speech. Module 2 still owns the bounded current draft, real read-only handoffs and committed tasks. Module 3's [early response planner](../../voice_agent/src/voice_agent/response/early.py) snapshots each completed chunk's meaning, same-session conversation, current tasks, verified results and current handoff. It proposes typed acknowledgment, answer-prefix, progress or no-speech candidates through the text-only Foundation adapter. Model knowledge is permitted only for a clear general-conversation request; research prefixes require an extract of the current verified handoff. Work-status speech cannot manufacture a lookup or completed action.
+
+This is a separate text-model call because hearing must remain extraction-only. It runs in a cancellable background task, has a two-second client deadline, uses the call's pinned text deployment and admits one newest-chunk job. Final understanding cancels unfinished lower-priority work without waiting for a response proposal. Remote worker cancellation is not guaranteed. This avoids adding a blocking model hop to final commitment; its contention/latency still needs real DGX measurement.
+
+The voice controller owns task lifetime, quiet detection, candidate queue and interruption. It does not generate response text. Completed current candidates survive the start of acoustic endpointing. Stale, expired, duplicate and cancelled work is inspectable. The existing speaker owns transient TTS and validated browser receipts. Only an exact, fully browser-rendered opening can be omitted from subsequent spoken output; written responses remain complete. Partial playback and scheduled/generated text alone cannot omit content. A different or corrected final answer remains intact.
+
+The Calls UI defaults progressive replies on independently of its default-off recording checkbox. Per-call options are Pydantic-validated. PCM remains unretained unless explicitly approved. Hearing snapshots and Module 3 context/proposal/decision/selection/discard, synthesis and browser timing are separate events. Neither the candidate nor the queue creates a durable turn/task or changes atomic commitment/outbox ownership.
+
+Alternatives were expanding the hearing model into a response writer or waiting until final commitment for all speech. The former mixes ownership; the latter preserves the reported silence. The response branch is an asynchronous side component; the compiled LangGraph topology remains the source of actual graph exports and the architecture registry labels its conceptual component separately.
+
+See [verification and remaining work](../review-progressive-response-2026-12-25.md), [API](../api-reference.md), [ownership](../state-ownership.md) and [architecture](../streaming-tasks-architecture.md).

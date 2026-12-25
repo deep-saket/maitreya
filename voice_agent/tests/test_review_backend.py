@@ -331,7 +331,9 @@ async def test_voice_proposal_uses_one_bounded_audio_request():
     assert path == "/v1/console/runs" and payload["primary_id"] == "selected"
     assert payload["request"]["max_tokens"] == 256
     assert "What is Moshi?" in payload["request"]["messages"][0]["content"]
-    assert payload["request"]["messages"][1]["content"][1]["type"] == "audio_url"
+    assert [part["type"] for part in payload["request"]["messages"][1]["content"]] == [
+        "audio_url"
+    ]
 
 
 @pytest.mark.asyncio

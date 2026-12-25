@@ -17,12 +17,14 @@ from websockets.exceptions import ConnectionClosedError
 
 from .contracts import (
     Input,
+    LiveFinalUnderstanding,
     PauseUnderstanding,
     SemanticUnderstandingState,
     Settings,
     VADResult,
     VoiceProposal,
 )
+from .voice_preliminary import CHECKING_LINE, neutral_preliminary
 
 
 class GatewayError(Exception):
@@ -204,44 +206,47 @@ class FoundationGateway:
             ["text", "audio"] if item.audio else ["text"],
         )
         profile = profile_override or (
-            "module1_audio" if item.audio else "typed_understanding"
+            "module1_live_final"
+            if item.audio and item.boundary == "automatic_turn"
+            else "module1_audio"
+            if item.audio
+            else "typed_understanding"
         )
+        live_final = profile == "module1_live_final"
+        prompt_versions = context.get("prompt_versions", {})
         proposal_mode = profile == "module1_voice_proposal"
         pause_mode = profile == "module1_pause_confirmation"
-        if pause_mode:
-            # The detector fallback only needs to interpret this clip. Avoid
-            # injecting the catalogue and past conversations into this decision.
-            context = {
-                "capability_ids": [
-                    c.get("capability_id")
-                    for plugin in context.get("capability_context", {}).get(
-                        "plugins", []
+        if live_final or pause_mode:
+            # Keep the same small conversation window on both endpointing paths.
+            # Ground the referent without turning earlier replies into objectives.
+            messages = context.get("conversation_context", {}).get("messages", [])[-4:]
+            recent = []
+            for msg in messages:
+                playback = msg.get("voice_playback") or {}
+                content = msg.get("content", "")
+                if playback.get("playback_status") == "interrupted":
+                    content = (
+                        playback.get("fully_rendered_text") or "[Playback interrupted]"
                     )
-                    for c in plugin.get("capabilities", [])
-                    if isinstance(c, dict) and c.get("enabled")
-                ][:8],
-                "prompt_versions": context.get("prompt_versions", {}),
-            }
+                recent.append({"role": msg.get("role"), "content": str(content)[:320]})
+            context = {"recent_exchange": recent}
         variables = {"context": context}
-        if not proposal_mode and not pause_mode:
+        if not proposal_mode and not pause_mode and not live_final:
             variables["schema"] = SemanticUnderstandingState.model_json_schema()
         composed = self.prompts.compose(
-            profile, variables, version=context.get("prompt_versions", {}).get(profile)
+            profile, variables, version=prompt_versions.get(profile)
         )
         prompt = composed["rendered"]
-        content = item.text or (
-            "Propose the task change from the spoken request in the audio."
-            if proposal_mode
-            else "Decide whether this spoken request is complete, using the JSON format."
-            if pause_mode
-            else "Understand the spoken user input."
-        )
+        content = item.text
         if item.audio:
             validate_audio(item.audio)
-            content = [
-                {"type": "text", "text": content},
-                {"type": "audio_url", "audio_url": {"url": item.audio}},
-            ]
+            # The system prompt owns interpretation. A media label is not
+            # a user instruction, and must never become an objective.
+            content = [{"type": "audio_url", "audio_url": {"url": item.audio}}]
+            if item.text:
+                content.insert(0, {"type": "text", "text": item.text})
+            elif live_final or pause_mode:
+                content.insert(0, {"type": "text", "text": "Microphone recording:"})
         if not proposal_mode:
             self.verified.pop(model["deployment_id"], None)
         response = await self.request(
@@ -296,9 +301,30 @@ class FoundationGateway:
                 if proposal_mode
                 else PauseUnderstanding
                 if pause_mode
+                else LiveFinalUnderstanding
+                if live_final
                 else SemanticUnderstandingState
             )
-            parsed = schema.model_validate_json(raw)
+            if live_final:
+                try:
+                    shaped = json.loads(raw)
+                except json.JSONDecodeError:
+                    shaped = None
+                if (
+                    isinstance(shaped, dict)
+                    and shaped.get("turn_shape") in ("question", "request", "statement")
+                    and shaped.get("turn_shape") == shaped.get("speech_act")
+                    and isinstance(shaped.get("objectives"), list)
+                    and len(shaped["objectives"]) == 1
+                ):
+                    # A known field mix-up is unambiguous for exactly one
+                    # objective. Never infer an addition or correction here.
+                    shaped["turn_shape"] = "single"
+                    parsed = schema.model_validate(shaped)
+                else:
+                    parsed = schema.model_validate_json(raw)
+            else:
+                parsed = schema.model_validate_json(raw)
         except ValidationError as error:
             # Pydantic's default error text includes the rejected model content.
             # Never expose possible private reasoning or credentials in that content.
@@ -308,17 +334,67 @@ class FoundationGateway:
             raise GatewayError(
                 "Model output failed semantic schema validation: " + ", ".join(fields)
             ) from None
+        if isinstance(parsed, VoiceProposal):
+            parsed.heard_fragment = (parsed.heard_fragment or "").strip() or None
+            # Preserve restricted legacy fields for saved/custom prompts. New
+            # hearing prompts extract meaning; the response layer composes speech.
+            filler = (parsed.acknowledgment or "").strip()
+            parsed.acknowledgment = (
+                filler
+                if (
+                    (
+                        context.get("acknowledgment_eligible") is True
+                        or context.get("preliminary_line_allowed") is True
+                    )
+                    and neutral_preliminary(filler)
+                )
+                or (
+                    context.get("preliminary_line_allowed") is True
+                    and filler.casefold() == CHECKING_LINE.casefold()
+                )
+                else None
+            )
+        if isinstance(parsed, LiveFinalUnderstanding):
+            act = parsed.speech_act
+            objectives = [x.strip() for x in parsed.objectives if x.strip()]
+            # If the model left withdrawn requests in a correction, the shared
+            # details could refer to any of them. Do not keep ambiguous metadata.
+            truncated_correction = (
+                parsed.turn_shape == "correction" and len(objectives) > 1
+            )
+            if parsed.turn_shape == "correction":
+                objectives = objectives[-1:]
+            if act == "incomplete":
+                objectives = []
+            final = act not in {"incomplete", "clarification_needed"} and bool(
+                objectives
+            )
+            parsed = SemanticUnderstandingState(
+                speech_act=act,
+                intent="; ".join(objectives),
+                objectives=objectives,
+                **parsed.grounded_fields(final and not truncated_correction),
+                corrections=[],
+                ambiguities=["Missing referent"]
+                if act == "clarification_needed"
+                else [],
+                understanding_status="FINAL" if final else "PROVISIONAL",
+            )
         if isinstance(parsed, PauseUnderstanding):
-            objective = (parsed.objective or "").strip()
-            completed = parsed.completed and bool(objective)
+            supplied = (
+                parsed.objectives
+                if parsed.objectives is not None
+                else [parsed.objective or ""]
+            )
+            objectives = (
+                [x.strip() for x in supplied if x.strip()] if parsed.completed else []
+            )
+            completed = bool(objectives)
             parsed = SemanticUnderstandingState(
                 speech_act="request" if completed else "incomplete",
-                intent=objective if completed else "",
-                objectives=[objective] if completed else [],
-                entities={},
-                parameters={},
-                constraints=[],
-                dependencies=[],
+                intent="; ".join(objectives),
+                objectives=objectives,
+                **parsed.grounded_fields(completed),
                 corrections=[],
                 ambiguities=[],
                 understanding_status="FINAL" if completed else "PROVISIONAL",

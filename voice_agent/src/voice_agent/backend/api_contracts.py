@@ -2,7 +2,7 @@
 
 from typing import Literal
 
-from pydantic import Field
+from pydantic import Field, StrictBool
 from voice_agent.contracts import Contract, Input, Settings
 
 
@@ -21,3 +21,13 @@ class PlaygroundInput(Input):
 class ReplayRequest(Contract):
     trace_id: str = Field(min_length=1, max_length=80)
     mode: Literal["playback", "rerun"] = "playback"
+
+
+class VoiceSessionOptions(Contract):
+    """Per-call behavior and recording consent are independent options."""
+
+    progressive_replies: StrictBool | None = None
+    retain_call: StrictBool = False
+    archive_call: StrictBool = False
+    speak_replies: StrictBool = False
+    snapshot_input_mode: Literal["delta", "cumulative"] | None = None

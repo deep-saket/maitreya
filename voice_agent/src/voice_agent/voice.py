@@ -1,7 +1,7 @@
 """Bounded continuous perception controller outside LangGraph.
 
 VAD runs on 500 ms windows. A pause starts an exact-deployment acoustic turn
-check; speech resumption invalidates pending work. No assistant playback exists.
+check; speech resumption invalidates pending work and stops assistant audio.
 """
 
 import asyncio
@@ -17,13 +17,18 @@ from websockets.exceptions import ConnectionClosed
 from .contracts import (
     NON_FINAL_UNDERSTANDING_ERROR,
     PAUSE_NOT_CONFIRMED,
+    VOICE_FINAL_TIMEOUT,
     VOICE_REFERENCE_REQUIRED,
     Input,
 )
 from .foundation import GatewayError, RealtimeWorkerUnavailable
+from .response.early import committed_task_speech
 from .storage import now, redact, uid
+from .voice_progress import ProgressQueue
 
 ACOUSTIC_CHECK_TIMEOUT_SECONDS = 3.0
+CLARIFICATION_PAUSE_SECONDS = 4.0
+PROGRESS_GAP_SECONDS = 0.8
 VAD_WINDOW_BYTES = 16000  # 500 ms PCM16 at 16 kHz
 VAD_CATCHUP_FRAMES = 24
 VAD_MAX_BATCH_WINDOWS = 3
@@ -50,6 +55,9 @@ class VoiceController:
         turn_id,
         understanding_id,
         send,
+        listener_recorder=None,
+        speaker=None,
+        snapshot_input_mode="cumulative",
     ):
         self.engine, self.gateway, self.session_id = engine, gateway, session_id
         self.configuration = configuration.model_copy(deep=True)
@@ -59,6 +67,15 @@ class VoiceController:
             understanding_id,
         )
         self.send = send
+        self.listener_recorder = listener_recorder
+        self.speaker = speaker
+        self.snapshot_input_mode = snapshot_input_mode
+        self.progress = ProgressQueue(on_discard=self.discarded_progress)
+        self.early_task = None
+        self.early_chunk_id = None
+        self.early_state = None
+        self.progress_gap = 0
+        self.progress_committed_revision = None
         self.queue = asyncio.Queue(maxsize=100)  # at most four seconds at 40 ms/frame
         self.window = bytearray()
         self.active = bytearray()
@@ -70,6 +87,7 @@ class VoiceController:
         self.latest_resume_offset: int | None = None
         self.pending = None
         self.checked_revision = None
+        self.clarification_candidate_revision = None
         self.held_turn = None
         self.provisional_task = None
         self.provisional_at = 0.0
@@ -105,6 +123,13 @@ class VoiceController:
 
     async def event(self, kind, payload=None):
         payload = redact(payload or {})
+        if self.speaker and kind in {
+            "SPEECH_STARTED",
+            "SPEECH_RESUMED",
+            "REVISION_INVALIDATED",
+            "TURN_ABORTED",
+        }:
+            await self.speaker.interrupt()
         if self.engine.on_voice_event:
             self.engine.on_voice_event(
                 self.session_id, kind, self.voice_state, self.revision
@@ -118,6 +143,7 @@ class VoiceController:
             {
                 "state_version": self.version,
                 "turn_revision": self.revision,
+                "call_audio_ms": self.analyzed_bytes // 32,
                 **(payload or {}),
             },
             time.monotonic(),
@@ -145,6 +171,10 @@ class VoiceController:
 
     async def invalidate(self):
         self.held_turn = None
+        self.clarification_candidate_revision = None
+        self.progress.clear()
+        self.early_chunk_id = None
+        self.cancel_early_response("speech resumed")
         if self.provisional_task and not self.provisional_task.done():
             self.provisional_task.cancel()
         self.revision += 1
@@ -160,7 +190,9 @@ class VoiceController:
             "VOICE_SESSION_STARTED",
             {
                 "boundary": "automatic acoustic endpointing",
-                "assistant_speech": "unavailable",
+                "assistant_speech": "requested" if self.speaker else "off",
+                "progressive_replies": self.configuration.partial_understanding_enabled,
+                "partial_interval_seconds": self.configuration.partial_understanding_interval_seconds,
             },
         )
         try:
@@ -174,6 +206,7 @@ class VoiceController:
                     )
                 except TimeoutError:
                     frame = b""
+                flush_partial = self.barrier_watermark > self.analyzed_bytes
                 self.window.extend(frame)
                 if self.queue.qsize() >= VAD_CATCHUP_FRAMES:
                     # Catch up on buffered frames without replacing or skipping
@@ -304,6 +337,7 @@ class VoiceController:
             self.silence_seconds += len(window) / 32000
             if self.speech:
                 self.speech = False
+                self.progress_gap += 1
                 await self.event("PAUSE_CANDIDATE")
             if (
                 self.silence_seconds >= self.configuration.minimum_pause_seconds
@@ -314,6 +348,16 @@ class VoiceController:
                 self.checked_revision = revision
                 candidate = bytes(self.active)
                 self.pending = asyncio.create_task(self.finalize(candidate, revision))
+            elif (
+                self.clarification_candidate_revision == self.revision
+                and self.silence_seconds
+                >= max(CLARIFICATION_PAUSE_SECONDS, pause_buffer)
+                and (self.pending is None or self.pending.done())
+            ):
+                self.clarification_candidate_revision = None
+                self.pending = asyncio.create_task(
+                    self.clarify_after_pause(self.revision)
+                )
             elif (
                 self.held_turn
                 and self.held_turn[0] == self.revision
@@ -337,24 +381,272 @@ class VoiceController:
             and (self.provisional_task is None or self.provisional_task.done())
         ):
             self.provisional_at = time.monotonic()
-            self.provisional_bytes = len(self.active)
             self.provisional_task = asyncio.create_task(
                 self.snapshot(bytes(self.active), self.revision)
             )
         self.pre_roll = bytearray(window[-8000:])
         self.analyzed_bytes += len(window)
         self.analysis_changed.set()
+        if (
+            self.speaker
+            and not has_speech
+            and self.active
+            and self.progress_committed_revision != self.revision
+            and self.clarification_candidate_revision != self.revision
+            and self.silence_seconds >= PROGRESS_GAP_SECONDS
+            and self.received_bytes - self.analyzed_bytes <= 6400
+        ):
+            revision = self.revision
+            if hint := self.progress.take(
+                revision,
+                self.progress_gap,
+                time.monotonic(),
+                allow_filler=time.monotonic() - self.speaker.last_ack >= 7.0,
+            ):
+                state = self.selected_progress(hint)
+                self.speaker.offer(
+                    {},
+                    state,
+                    lambda: (
+                        not self.closed
+                        and not self.speech
+                        and self.revision == revision
+                        and (
+                            not state.get("chunk_id")
+                            or self.early_chunk_id == state["chunk_id"]
+                        )
+                    ),
+                    ack_allowed=False,
+                    text=hint.text,
+                    kind="acknowledgment" if hint.kind == "filler" else "progress",
+                    progress_kind=hint.kind,
+                )
+
+    def prepare_early_response(self, planner, context, state):
+        """Own one cancellable response task; the response layer owns its content."""
+        self.cancel_early_response("newer chunk arrived")
+        self.progress.supersede("early-response")
+        if self.speaker and self.early_chunk_id:
+            self.speaker.supersede_chunk(self.early_chunk_id)
+        self.early_chunk_id = context.chunk_id
+        self.early_state = {
+            **state,
+            "chunk_id": context.chunk_id,
+            "turn_revision": context.turn_revision,
+        }
+
+        def valid():
+            return (
+                not self.closed
+                and self.revision == context.turn_revision
+                and self.early_chunk_id == context.chunk_id
+                and self.voice_state.get("draft_turn_id") == context.draft_id
+                and self.progress_committed_revision != context.turn_revision
+            )
+
+        def emit(kind, payload):
+            self.engine.emit(
+                state,
+                "early-response",
+                "completed",
+                {},
+                payload,
+                time.monotonic(),
+                event_type=kind,
+                module_id="module-3",
+            )
+
+        emit(
+            "VOICE_RESPONSE_CONTEXT",
+            {
+                "chunk_id": context.chunk_id,
+                "draft_id": context.draft_id,
+                "turn_revision": context.turn_revision,
+                "audio_boundary_ms": context.audio_boundary_ms,
+                "context_snapshot": context.model_dump(),
+            },
+        )
+
+        async def prepare():
+            candidate = await planner.propose(
+                context, valid=valid, emit=emit, record_context=False
+            )
+            if candidate is None or not valid():
+                return
+            if not self.speaker:
+                emit(
+                    "VOICE_EARLY_SPEECH_DISCARDED",
+                    {
+                        "chunk_id": context.chunk_id,
+                        "reason": "spoken replies disabled",
+                    },
+                )
+                return
+            kind = "filler" if candidate.kind == "acknowledgment" else candidate.kind
+            provenance = {
+                **state,
+                "chunk_id": context.chunk_id,
+                "basis": candidate.basis,
+                "turn_revision": context.turn_revision,
+                "call_draft_id": context.draft_id,
+            }
+            queued = self.note_progress(
+                "early-response",
+                context.turn_revision,
+                kind,
+                candidate.text,
+                provenance,
+            )
+            if not queued:
+                emit(
+                    "VOICE_EARLY_SPEECH_DISCARDED",
+                    {
+                        "chunk_id": context.chunk_id,
+                        "reason": "duplicate candidate or superseded queue revision",
+                    },
+                )
+
+        self.early_task = asyncio.create_task(prepare())
+
+    def cancel_early_response(self, reason):
+        if self.early_task and not self.early_task.done():
+            self.engine.emit(
+                self.early_state,
+                "early-response",
+                "completed",
+                {},
+                {
+                    "chunk_id": self.early_state.get("chunk_id"),
+                    "reason": reason,
+                    "turn_revision": self.early_state.get("turn_revision"),
+                    "decision": "cancelled",
+                },
+                time.monotonic(),
+                event_type="VOICE_EARLY_SPEECH_DISCARDED",
+                module_id="module-3",
+            )
+            self.early_task.cancel()
+
+    def discarded_progress(self, candidate, reason):
+        state = candidate.context or self.voice_state
+        self.engine.emit(
+            state,
+            "early-response",
+            "completed",
+            {},
+            {
+                "chunk_id": state.get("chunk_id"),
+                "reason": reason,
+                "text": candidate.text,
+                "turn_revision": candidate.revision,
+                "progress_kind": candidate.kind,
+                "decision": "discarded",
+            },
+            time.monotonic(),
+            event_type="VOICE_EARLY_SPEECH_DISCARDED",
+            module_id="module-3",
+        )
+
+    def selected_progress(self, hint):
+        state = hint.context or self.voice_state
+        self.engine.emit(
+            state,
+            "early-response",
+            "completed",
+            {},
+            {
+                "chunk_id": state.get("chunk_id"),
+                "text": hint.text,
+                "turn_revision": hint.revision,
+                "progress_kind": hint.kind,
+                "basis": state.get("basis"),
+                "decision": "selected",
+                "reason": "current candidate selected in a quiet gap",
+            },
+            time.monotonic(),
+            event_type="VOICE_EARLY_SPEECH_SELECTED",
+            module_id="module-3",
+        )
+        return state
+
+    def note_progress(self, key, revision, kind, text, state=None):
+        if not self.speaker or self.closed or self.revision != revision:
+            return
+        if self.progress.offer(
+            key, revision, kind, text, time.monotonic(), context=state
+        ):
+            self.engine.emit(
+                state or self.voice_state,
+                "voice-progress",
+                "completed",
+                {},
+                {
+                    "turn_revision": revision,
+                    "progress_kind": kind,
+                    "text": text,
+                    **{
+                        name: state[name]
+                        for name in ("chunk_id", "basis")
+                        if state and name in state
+                    },
+                },
+                time.monotonic(),
+                event_type="VOICE_PROGRESS_QUEUED",
+                module_id="module-3",
+            )
+            return True
+        return False
+
+    def committed_progress(self, turn, revision, allow_filler=True):
+        if self.closed or self.speech or self.revision != revision:
+            return None
+        for key, kind, text in committed_task_speech(self.engine.store, turn):
+            self.note_progress(key, revision, kind, text)
+        hint = self.progress.take(
+            revision, self.progress_gap, time.monotonic(), allow_filler=allow_filler
+        )
+        if hint:
+            self.selected_progress(hint)
+        return hint
 
     async def snapshot(self, pcm, revision):
+        end = len(pcm)
+        previous = min(self.provisional_bytes, end)
+        start = max(0, previous - 16000) if self.snapshot_input_mode == "delta" else 0
+        snapshot_pcm = pcm[start:end]
+        boundary = {
+            "snapshot_input_start_ms": start // 32,
+            "snapshot_input_end_ms": end // 32,
+            "snapshot_input_mode": self.snapshot_input_mode,
+            "previous_processed_ms": previous // 32,
+        }
+        state = {**self.voice_state, "audio_boundary_ms": end // 32, **boundary}
+
+        def record_step(kind):
+            self.engine.emit(
+                state,
+                "voice-snapshot",
+                "completed",
+                {},
+                {
+                    "audio_boundary_ms": end // 32,
+                    **boundary,
+                    "turn_revision": revision,
+                    "listener_clip_id": state.get("listener_clip_id"),
+                },
+                time.monotonic(),
+                event_type=kind,
+            )
+
         try:
+            if self.listener_recorder is not None:
+                state["listener_clip_id"] = self.listener_recorder(snapshot_pcm)
+            record_step("VOICE_SNAPSHOT_STARTED")
             out = await self.engine.on_provisional(
                 self.session_id,
-                pcm_wav(pcm),
+                pcm_wav(snapshot_pcm),
                 revision,
-                {
-                    **self.voice_state,
-                    "audio_boundary_ms": len(pcm) // 32,
-                },
+                state,
                 self.configuration,
                 self.understanding_id,
                 lambda: not self.closed and self.revision == revision,
@@ -362,15 +654,24 @@ class VoiceController:
                 self.speech,
             )
             if out is not None and not self.closed and revision == self.revision:
+                if out.get("proposal", {}).get("operation") in {
+                    "add",
+                    "revise",
+                    "no_change",
+                    "drop",
+                }:
+                    self.provisional_bytes = max(self.provisional_bytes, end)
                 await self.send(
                     {
                         "type": "provisional_understanding",
                         "revision": revision,
                         "mode": "partial_audio_snapshot_not_native_streaming",
+                        **boundary,
                         **out,
                     }
                 )
         except asyncio.CancelledError:
+            record_step("VOICE_SNAPSHOT_CANCELLED")
             raise
         except Exception:  # noqa: BLE001 — experimental snapshot failures do not commit or stop capture
             if not self.closed:
@@ -389,6 +690,10 @@ class VoiceController:
         """
         watermark = self.received_bytes
         self.barrier_watermark = max(self.barrier_watermark, watermark)
+        if self.analyzed_bytes < watermark and self.queue.empty():
+            self.queue.put_nowait(
+                b""
+            )  # Wake an idle reader to flush the last partial VAD window.
         async with asyncio.timeout(self.configuration.timeout_seconds):
             while (
                 not self.closed
@@ -399,11 +704,51 @@ class VoiceController:
                 await self.analysis_changed.wait()
         return not self.closed and revision == self.revision
 
+    async def clarify_after_pause(self, revision):
+        if self.closed or self.speech or self.revision != revision:
+            return
+        try:
+            if not await self.commitment_barrier(revision):
+                return
+        except TimeoutError:
+            # Do not talk over frames that have not finished VAD analysis.
+            return
+        await self.deliver_clarification(
+            revision,
+            "I caught part of that. What would you like me to help with?",
+            "prolonged_pause",
+        )
+
+    async def deliver_clarification(self, revision, text, reason):
+        def valid():
+            return not self.closed and self.revision == revision and not self.speech
+
+        if not valid():
+            return
+        self.progress.clear()
+        self.progress_committed_revision = revision
+        # A generic repeat invitation starts fresh. A focused question about
+        # a missing reference retains the original request so a short answer
+        # (e.g. "Moshi") can resolve it.
+        if reason == "prolonged_pause":
+            self.active.clear()
+            self.held_turn = None
+            self.provisional_bytes = 0
+            self.latest_resume_offset = None
+            self.silence_seconds = 0
+        await self.event(
+            "VOICE_CLARIFICATION_NEEDED",
+            {"text": text, "turn_committed": False, "reason": reason},
+        )
+        if self.speaker and valid():
+            self.speaker.offer(
+                {}, self.voice_state, valid, ack_allowed=False, text=text
+            )
+
     async def finalize(self, pcm, revision, pause_confirmation=False):
-        if self.provisional_task and not self.provisional_task.done():
-            self.provisional_task.cancel()
-            with suppress(asyncio.CancelledError):
-                await self.provisional_task
+        def can_speak():
+            return not self.closed and self.revision == revision and not self.speech
+
         try:
             if pause_confirmation:
                 if revision != self.revision or self.closed:
@@ -423,13 +768,14 @@ class VoiceController:
                         "turn_deployment_id": self.turn_id,
                     },
                 )
+                acoustic_started = time.monotonic()
                 try:
                     async with asyncio.timeout(ACOUSTIC_CHECK_TIMEOUT_SECONDS):
                         result = await self.gateway.speech(
                             Input(audio=pcm_wav(pcm), deployment_id=self.turn_id),
                             "turn_completion",
                         )
-                except (GatewayError, OSError, ConnectionClosed) as error:
+                except (GatewayError, OSError, ConnectionClosed, TimeoutError) as error:
                     if self.closed or revision != self.revision:
                         return
                     self.held_turn = (revision, pcm)
@@ -437,6 +783,9 @@ class VoiceController:
                         "turn_deployment_id": self.turn_id,
                         "input_audio_seconds": len(pcm) / 32000,
                         "failure_kind": type(error).__name__,
+                        "stage_duration_ms": round(
+                            (time.monotonic() - acoustic_started) * 1000
+                        ),
                         "reason": "Waiting for a longer pause to check the same turn.",
                     }
                     if isinstance(error, RealtimeWorkerUnavailable):
@@ -449,7 +798,15 @@ class VoiceController:
                 signal = signals[-1] if signals else None
                 if revision != self.revision or self.closed:
                     return
-                await self.event("TURN_MODEL_RESULT", {"prediction": signal})
+                await self.event(
+                    "TURN_MODEL_RESULT",
+                    {
+                        "prediction": signal,
+                        "stage_duration_ms": round(
+                            (time.monotonic() - acoustic_started) * 1000
+                        ),
+                    },
+                )
                 # Scores are model scores, not calibrated probabilities.
                 complete = (
                     signal
@@ -473,7 +830,12 @@ class VoiceController:
                     return
                 await self.event("END_OF_TURN_DETECTED")
 
-            async def confirm_audio(clip):
+            async def confirm_audio(clip, *, resumed_tail=False):
+                # Let a snapshot finish alongside the acoustic check. Final
+                # Gemma inference has priority over any remaining hearing work.
+                if self.provisional_task and not self.provisional_task.done():
+                    self.provisional_task.cancel()
+                self.cancel_early_response("final inference has priority")
                 return await self.engine.execute(
                     self.session_id,
                     Input(
@@ -484,7 +846,11 @@ class VoiceController:
                     self.configuration,
                     guard=lambda: self.commitment_barrier(revision),
                     revision=revision,
-                    pause_confirmation=pause_confirmation,
+                    pause_confirmation=pause_confirmation and not resumed_tail,
+                    call_draft_id=self.voice_state.get("draft_turn_id"),
+                    listener_clip_id=self.listener_recorder(clip)
+                    if self.listener_recorder is not None
+                    else None,
                 )
 
             out = await confirm_audio(pcm)
@@ -505,9 +871,36 @@ class VoiceController:
                     "RESUMED_SPEECH_CONFIRMATION_REQUESTED",
                     {"audio_start_ms": offset // 32, "audio_end_ms": len(pcm) // 32},
                 )
-                out = await confirm_audio(pcm[offset:])
+                out = await confirm_audio(pcm[offset:], resumed_tail=True)
+            if not out.get("turn") and out.get("error") == VOICE_REFERENCE_REQUIRED:
+                await self.deliver_clarification(
+                    revision,
+                    "Which model, paper, or topic do you mean?",
+                    "missing_reference",
+                )
+                return
+            if not out.get("turn") and out.get("error") == VOICE_FINAL_TIMEOUT:
+                if not self.closed and revision == self.revision:
+                    self.active.clear()
+                    self.held_turn = None
+                    self.provisional_bytes = 0
+                    self.speech = False
+                    self.silence_seconds = 0
+                    await self.event(
+                        "VOICE_FINAL_TIMEOUT", {"message": VOICE_FINAL_TIMEOUT}
+                    )
+                    if self.engine.on_voice_event:
+                        self.engine.on_voice_event(
+                            self.session_id, "TURN_FINISHED", self.voice_state, revision
+                        )
+                return
             if pause_confirmation and not out.get("turn"):
                 if not self.closed and revision == self.revision:
+                    if out.get("error") in {
+                        PAUSE_NOT_CONFIRMED,
+                        NON_FINAL_UNDERSTANDING_ERROR,
+                    }:
+                        self.clarification_candidate_revision = revision
                     await self.event(
                         "SILENCE_CONFIRMATION_HELD",
                         {
@@ -516,23 +909,14 @@ class VoiceController:
                         },
                     )
                 return
-            if not out.get("turn") and out.get("error") == VOICE_REFERENCE_REQUIRED:
-                if not self.closed and revision == self.revision:
-                    await self.event(
-                        "VOICE_CLARIFICATION_NEEDED",
-                        {
-                            "text": "Which model, paper, or topic do you mean?",
-                            "turn_committed": False,
-                        },
-                    )
-                return
             if (
                 not out.get("turn")
                 and out.get("error") == NON_FINAL_UNDERSTANDING_ERROR
             ):
                 if not self.closed and revision == self.revision:
-                    # Keep the candidate only for actually resumed speech. Do
-                    # not ask the model again on repeated silence alone.
+                    # Retain the audio if the user resumes. A long pause can
+                    # ask for clarification, but does not rerun the model.
+                    self.clarification_candidate_revision = revision
                     await self.event(
                         "SEMANTIC_UNDERSTANDING_HELD",
                         {
@@ -552,6 +936,17 @@ class VoiceController:
                         self.session_id, "TURN_FINISHED", self.voice_state, revision
                     )
             await self.send({"type": "result", **out})
+            if self.speaker and out.get("turn") and can_speak():
+                turn = out["turn"]
+                self.progress_committed_revision = revision
+                self.speaker.offer(
+                    turn,
+                    {**self.voice_state, "turn_revision": revision},
+                    can_speak,
+                    progress=lambda allow_filler: self.committed_progress(
+                        turn, revision, allow_filler
+                    ),
+                )
         except asyncio.CancelledError:
             raise
         except Exception as e:  # noqa: BLE001 — transport/graph boundary records unexpected failures
@@ -574,6 +969,10 @@ class VoiceController:
         if self.closed:
             return
         self.closed = True
+        if self.early_task:
+            self.cancel_early_response("call closed")
+            with suppress(asyncio.CancelledError):
+                await self.early_task
         self.held_turn = None
         if self.engine.on_voice_event:
             self.engine.on_voice_event(

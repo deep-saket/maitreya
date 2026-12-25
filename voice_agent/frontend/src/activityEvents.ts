@@ -53,6 +53,10 @@ const observations: Record<string, [string, string]> = {
     "Checking the resumed speech",
     "The combined clip was unfinished. The agent checks whether the newest spoken phrase is a complete request.",
   ],
+  VOICE_FINAL_TIMEOUT: [
+    "Final understanding timed out",
+    "No turn, task or reply was saved. The microphone is ready for a new attempt.",
+  ],
   VOICE_CLARIFICATION_NEEDED: [
     "Clarification needed",
     "The assistant asked what the current reference means. No turn or task was saved.",
@@ -89,9 +93,45 @@ const observations: Record<string, [string, string]> = {
     "Provisional understanding updated",
     "This interpretation is unfinished and cannot create a durable task.",
   ],
+  VOICE_HANDOFF_STARTED: [
+    "Read-only work delegated",
+    "The local catalogue lookup started while the turn was still open.",
+  ],
+  VOICE_HANDOFF_READY: [
+    "Preliminary result ready",
+    "The result is held for a matching committed turn and has not been sent.",
+  ],
+  VOICE_HANDOFF_SUPERSEDED: [
+    "Earlier handoff superseded",
+    "A changed draft or route prevents reuse of the earlier result.",
+  ],
+  VOICE_HANDOFF_FAILED: [
+    "Preliminary lookup failed",
+    "This does not commit a turn or stop normal final processing.",
+  ],
   VOICE_DRAFT_PROPOSAL: [
     "Draft task proposal",
     "The model suggested a change. The coordinator applied it only to the unfinished draft. Nothing was executed or sent.",
+  ],
+  VOICE_RESPONSE_CONTEXT: [
+    "Preparing this chunk’s response context",
+    "The response layer snapshotted the current draft, conversation and actual task/result state. This is separate from hearing.",
+  ],
+  VOICE_EARLY_SPEECH_PROPOSED: [
+    "Early speech proposed",
+    "The response model proposed a short line. Validation and quiet-gap selection still decide whether it can be spoken.",
+  ],
+  VOICE_EARLY_SPEECH_DECISION: [
+    "Early speech checked",
+    "Inspect the decision and reason to see whether this chunk’s line was accepted, rejected or cancelled.",
+  ],
+  VOICE_EARLY_SPEECH_SELECTED: [
+    "Early speech selected",
+    "A current line was selected during a quiet gap. TTS output and browser playback are reported separately.",
+  ],
+  VOICE_EARLY_SPEECH_DISCARDED: [
+    "Early speech discarded",
+    "Inspect the recorded reason. Discarded content must not be treated as spoken or as a completed task.",
   ],
   PROVISIONAL_UNDERSTANDING_FAILED: [
     "Provisional snapshot failed",

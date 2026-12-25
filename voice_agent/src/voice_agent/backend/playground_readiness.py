@@ -115,6 +115,14 @@ ROLE_REQUIREMENTS = {
 }
 
 
+# Defaults identify registered model names, never deployment IDs. Only a
+# single ready, modality-compatible match may be automatically selected.
+PREFERRED_MODEL_NAMES = {
+    "vad": "silero-vad-v6",
+    "turn_completion": "LiveKit Turn Detector v1.1-mini",
+}
+
+
 def has_modalities(model: ModelCapabilities, inputs: list[str], output: str) -> bool:
     advertised_inputs = model.modalities.get("inputs", [])
     advertised_outputs = model.modalities.get("outputs", [])
@@ -173,6 +181,7 @@ def resolve_role(
             }
         )
     selected = None
+    used_default = False
     if configured:
         selected = next(
             (model for model in compatible if model.deployment_id == configured), None
@@ -185,24 +194,42 @@ def resolve_role(
                 }
             )
         result.selection = "configured"
-    elif len(compatible) == 1:
-        selected = compatible[0]
-        result.selection = "unique"
-    elif len(compatible) > 1:
-        return result.model_copy(
-            update={
-                "status": "ambiguous",
-                "reason": f"More than one compatible {label.lower()} deployment is ready. Choose one in advanced configuration.",
-            }
-        )
     else:
-        return result.model_copy(
-            update={
-                "reason": f"No ready deployment advertises the required {label.lower()} capability and input/output modalities.",
-            }
+        preferred = PREFERRED_MODEL_NAMES.get(role)
+        matching_defaults = (
+            [
+                model
+                for model in compatible
+                if model.name.casefold() == preferred.casefold()
+            ]
+            if preferred
+            else []
         )
+        if len(matching_defaults) == 1:
+            selected = matching_defaults[0]
+            used_default = True
+        elif len(compatible) == 1:
+            selected = compatible[0]
+        elif compatible:
+            return result.model_copy(
+                update={
+                    "status": "ambiguous",
+                    "reason": f"More than one compatible {label.lower()} deployment is ready. Choose one in advanced configuration.",
+                }
+            )
+        else:
+            return result.model_copy(
+                update={
+                    "reason": f"No ready deployment advertises the required {label.lower()} capability and input/output modalities.",
+                }
+            )
+        result.selection = "unique"
     result.status = "ready"
-    result.reason = "Compatible deployment selected from the live registry; worker reachability requires inference."
+    result.reason = (
+        f"Default {selected.name} selected from the live registry; worker reachability requires inference."
+        if used_default
+        else "Compatible deployment selected from the live registry; worker reachability requires inference."
+    )
     result.deployment_id = selected.deployment_id
     result.name = selected.name
     result.model_id = selected.model_id

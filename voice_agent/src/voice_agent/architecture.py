@@ -9,8 +9,8 @@ SYSTEM = [
     ("tools", "Tool Execution", "planned"),
     ("dialogue", "Dialogue Generation", "planned"),
     ("reply", "Reply Coordinator", "planned"),
-    ("tts", "Speech Generation", "planned"),
-    ("playback", "Playback", "planned"),
+    ("tts", "Optional Foundation speech generation", "partial"),
+    ("playback", "Browser PCM playback / interruption", "partial"),
     ("recorder", "Context Recorder", "planned"),
     ("builder", "Context Builder", "planned"),
     ("context-store", "Context Storage", "planned"),
@@ -46,6 +46,11 @@ MODULE = [
 
 
 def component(id, label, status, module):
+    speech_source = {
+        "tts": "voice_agent/src/voice_agent/synthesis.py",
+        "playback": "voice_agent/frontend/src/AssistantPlayback.ts",
+        "speech-output": "voice_agent/src/voice_agent/voice_speaker.py",
+    }.get(id)
     return {
         "id": id,
         "module_id": module,
@@ -60,7 +65,8 @@ def component(id, label, status, module):
         else "AgentState",
         "state_owner": id,
         "dependencies": [],
-        "source": (
+        "source": speech_source
+        or (
             "voice_agent/src/voice_agent/core.py"
             if id in ("context", "infer", "validate", "commit", "failure")
             else "voice_agent/src/voice_agent/voice.py"
@@ -73,7 +79,9 @@ def component(id, label, status, module):
             if id in ("acquisition", "preprocessing", "resampling")
             else "docs/module-01-architecture.md"
         ),
-        "documentation": "module-01-architecture",
+        "documentation": "adr/0010-spoken-replies"
+        if speech_source
+        else "module-01-architecture",
         "graph_node_ids": [id]
         if id in ("context", "infer", "validate", "commit", "failure")
         else [],
@@ -103,12 +111,13 @@ MODULE2 = [
 MODULE3 = [
     ("engagement", "Deterministic engagement policy", "implemented"),
     ("response-context", "Bounded published conversation context", "implemented"),
+    ("early-response", "Chunk response proposals and provenance checks", "implemented"),
     ("response-prompt", "Pinned prompt composition", "implemented"),
     ("text-model", "Text-only Foundation model adapter", "implemented"),
     ("grounding", "Conservative canonical grounding gate", "implemented"),
     ("epochs", "Response epoch cancellation / UI acknowledgement", "implemented"),
     ("token-streaming", "Native token streaming", "unavailable"),
-    ("speech-output", "Spoken delivery", "planned"),
+    ("speech-output", "Optional published-reply speech", "partial"),
 ]
 
 
@@ -118,7 +127,11 @@ def registry(level="system"):
         nodes = [component(*item, level) for item in items]
         for node in nodes:
             node["source"] = (
-                "voice_agent/src/voice_agent/orchestration/graph.py"
+                "voice_agent/src/voice_agent/voice_speaker.py"
+                if node["id"] == "speech-output"
+                else "voice_agent/src/voice_agent/response/early.py"
+                if node["id"] == "early-response"
+                else "voice_agent/src/voice_agent/orchestration/graph.py"
                 if level == "module-2"
                 else "voice_agent/src/voice_agent/response/coordinator.py"
             )

@@ -1,0 +1,7 @@
+# Opt-in progressive read-only handoff
+
+The conversation manager's audio snapshots can prepare work without prematurely committing a turn. Use only two explicitly allowlisted, local, versioned catalogue reads. Do not give provisional code access to generic tools, writes, external calls, or response publication.
+
+One in-memory handoff per session is owned by the orchestration coordinator. The next snapshot receives the previous handoff status with its accepted draft. Changed routes or parameters supersede it. Initial speech, abort, and connection close clear it; the existing snapshot cancellation guard rejects stale completion. The underlying finite read can finish even if its waiting coroutine is cancelled. Reuse is limited to completed results with identical draft identity, revision, registry revision, capability version and pinned arguments. An in-flight or failed lookup never blocks final dispatch. Normal committed-task verification and delivery are unchanged. This uses cumulative snapshots, not native incremental inference.
+
+Committed automatic turns carry an optional call_draft_id copied from the current audio draft into graph state and SQLite. Handoff reuse requires that exact identity as well as the existing pinned key; older records without it take the normal handler path. Session identity and a revision integer alone cannot distinguish separate calls that reuse a session.

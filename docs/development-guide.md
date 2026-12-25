@@ -27,6 +27,8 @@ make serve
 
 Open http://127.0.0.1:8000 after the frontend build. During frontend development run `make backend` and `make frontend` in separate terminals; open http://127.0.0.1:5173. Restart the backend after building frontend assets for the first time or changing gateway configuration.
 
+For explicitly requested external access, use the [authenticated ngrok setup](public-access.md). The backend stays on loopback; `STUDIO_PUBLIC_ORIGIN` permits one exact HTTPS studio origin behind the authenticated tunnel. Normal operation needs no public tunnel.
+
 ```sh
 make test
 make frontend-test

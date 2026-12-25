@@ -1,0 +1,157 @@
+{
+  "checked_at": "2026-12-24T09:56:35.121480+05:30",
+  "kind": "two isolated synthetic DGX voice replays; not an accuracy or latency benchmark",
+  "gateway_origin": "http://127.0.0.1:18000",
+  "dgx_address": "<DGX LAN address>",
+  "command": "PYTHONPATH=voice_agent/src:scripts .venv/bin/python -u scripts/dgx_multiturn_latency.py --mode delta --case grounding --case follow_up",
+  "outcome": "grounded research answer and synthesized reply succeeded; follow-up did not produce a committed response in this replay",
+  "raw_audio_retention": "synthetic audio only in temporary isolated storage; temporary directory removed on exit",
+  "cases": [
+    {
+      "mode": "delta",
+      "case": "grounding",
+      "input_s": 2.72,
+      "first_reply_pcm_s": 7.382,
+      "response": "The authors reported 160 milliseconds theoretical latency and approximately 200 milliseconds in practice; these are paper-specific figures, not guarantees for this agent.\n\nCatalogue review status: seed_from_primary_abstracts_and_report_openings; not full-paper review.",
+      "terms_match": true,
+      "expected_min_tasks": 1,
+      "reply_source": {
+        "type": "GROUNDED_ANSWER",
+        "model": "google/gemma-4-E2B-it",
+        "prompt": "grounded_response v1",
+        "task_count": 1
+      },
+      "objectives": [
+        "What latency did the original Moshi paper report?"
+      ],
+      "partial_ranges": [
+        [
+          0,
+          2000,
+          "delta"
+        ]
+      ],
+      "interim_speech": [
+        {
+          "kind": "VOICE_PROGRESS_AUDIO_STARTED",
+          "text": "I found a result. Let me put it together."
+        }
+      ],
+      "stages": [
+        [
+          "PAUSE_CANDIDATE",
+          3237,
+          null
+        ],
+        [
+          "TURN_CHECK_REQUESTED",
+          3489,
+          252
+        ],
+        [
+          "TURN_MODEL_RESULT",
+          5986,
+          2496
+        ],
+        [
+          "INFER_COMPLETED",
+          7219,
+          1198
+        ],
+        [
+          "TURN_COMMITTED",
+          7312,
+          17
+        ],
+        [
+          "DISPATCH_HANDLER_COMPLETED",
+          7735,
+          17
+        ],
+        [
+          "VOICE_TTS_REQUESTED",
+          8487,
+          null
+        ],
+        [
+          "BUILD_RESPONSE_STATE_COMPLETED",
+          9551,
+          1713
+        ],
+        [
+          "PUBLISH_RESPONSE_STATE_COMPLETED",
+          9633,
+          46
+        ],
+        [
+          "VOICE_TTS_REQUESTED",
+          9669,
+          null
+        ],
+        [
+          "VOICE_REPLY_AUDIO_STARTED",
+          10103,
+          434
+        ]
+      ],
+      "errors": []
+    },
+    {
+      "mode": "delta",
+      "case": "follow_up",
+      "input_s": 1.68,
+      "first_reply_pcm_s": 3.476,
+      "response": null,
+      "terms_match": false,
+      "expected_min_tasks": 0,
+      "reply_source": null,
+      "objectives": [],
+      "partial_ranges": [
+        [
+          0,
+          2250,
+          "delta"
+        ],
+        [
+          0,
+          4750,
+          "delta"
+        ]
+      ],
+      "interim_speech": [],
+      "stages": [
+        [
+          "PAUSE_CANDIDATE",
+          12452,
+          null
+        ],
+        [
+          "TURN_CHECK_REQUESTED",
+          12905,
+          453
+        ],
+        [
+          "TURN_MODEL_RESULT",
+          14143,
+          1236
+        ],
+        [
+          "INFER_COMPLETED",
+          15099,
+          918
+        ],
+        [
+          "VOICE_TTS_REQUESTED",
+          15182,
+          null
+        ],
+        [
+          "VOICE_REPLY_AUDIO_STARTED",
+          15416,
+          234
+        ]
+      ],
+      "errors": []
+    }
+  ]
+}

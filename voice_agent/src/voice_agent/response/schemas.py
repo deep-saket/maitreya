@@ -52,3 +52,30 @@ class ResponseCancellation(AgentContract):
     session_id: str
     turn_id: str | None = None
     turn_revision: int | None = Field(default=None, ge=1)
+
+
+class EarlySpeechCandidate(AgentContract):
+    """A response-layer suggestion, never a committed task or final answer."""
+
+    kind: Literal["none", "acknowledgment", "answer_prefix", "progress"]
+    text: str | None = Field(default=None, max_length=200)
+    basis: Literal[
+        "none", "heard_request", "model_knowledge", "verified_result", "task_state"
+    ] = "none"
+    source_task_ids: list[str] = Field(default_factory=list, max_length=8)
+
+
+class EarlyResponseContext(AgentContract):
+    session_id: str
+    draft_id: str
+    chunk_id: str
+    turn_revision: int = Field(ge=0)
+    audio_boundary_ms: int = Field(ge=0)
+    objective: str | None = Field(default=None, max_length=240)
+    heard_fragment: str | None = Field(default=None, max_length=240)
+    conversation_context: dict = Field(default_factory=dict)
+    current_tasks: list[dict] = Field(default_factory=list, max_length=6)
+    verified_results: list[dict] = Field(default_factory=list, max_length=6)
+    route_decisions: list[dict] = Field(default_factory=list, max_length=8)
+    handoff: dict | None = None
+    configuration: dict = Field(default_factory=dict)

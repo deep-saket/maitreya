@@ -1,0 +1,331 @@
+.call-workspace {
+  margin: 18px 0;
+}
+.call-workspace-grid {
+  display: grid;
+  grid-template-columns: minmax(190px, 0.8fr) minmax(260px, 2.2fr);
+  min-height: 180px;
+}
+.call-workspace-grid > aside {
+  padding: 12px;
+  border-right: 1px solid rgba(126, 143, 174, 0.24);
+}
+.call-list,
+.call-steps ol {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 8px;
+}
+.call-list-item {
+  width: 100%;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+  padding: 11px;
+}
+.call-list-item span {
+  display: grid;
+  gap: 3px;
+}
+.call-list-item small,
+.call-title p,
+.call-empty {
+  opacity: 0.78;
+}
+.call-list-item.selected {
+  border-color: #5681df;
+  background: rgba(88, 133, 238, 0.12);
+}
+.call-list-item.selected > svg:last-child {
+  transform: rotate(-90deg);
+}
+.call-detail {
+  padding: 16px;
+  min-width: 0;
+}
+.call-title,
+.call-manage,
+.call-range,
+.call-step-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.call-title h3,
+.call-title p {
+  margin: 0 0 4px;
+}
+.call-recording {
+  display: grid;
+  gap: 8px;
+  margin: 15px 0;
+}
+.call-recording audio {
+  width: min(100%, 38rem);
+}
+/* Content never changes either column's height when a turn is selected. */
+.call-turn-workspace {
+  display: grid;
+  grid-template-columns: minmax(9.5rem, 0.82fr) minmax(0, 1.7fr);
+  height: clamp(20rem, 55vh, 36rem);
+  margin: 13px 0;
+  overflow: hidden;
+  border: 1px solid rgba(126, 143, 174, 0.3);
+  border-radius: 9px;
+}
+.call-turns,
+.call-turn-inspector {
+  min-height: 0;
+  min-width: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 12px;
+}
+.call-turns {
+  border-right: 1px solid rgba(126, 143, 174, 0.3);
+}
+.call-turns h4,
+.call-inspector-title h4 {
+  margin: 0 0 0.5rem;
+}
+.call-turns ol {
+  list-style: none;
+  display: grid;
+  gap: 8px;
+  padding: 0;
+  margin: 0;
+}
+.call-turn {
+  width: 100%;
+  display: grid;
+  align-items: start;
+  gap: 0.45rem;
+  padding: 0.6rem;
+  text-align: left;
+}
+.call-turn[aria-pressed="true"] {
+  border-color: #5681df;
+  background: rgba(88, 133, 238, 0.12);
+}
+.call-turn-heading,
+.call-inspector-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem 0.45rem;
+}
+.call-turn-preview {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-size: 0.85rem;
+}
+.call-turn-inspector h5 {
+  font-size: 0.94rem;
+  margin: 0 0 0.5rem;
+}
+.call-outcome,
+.call-chat-reply,
+.call-steps {
+  margin-block: 12px;
+}
+.call-outcome ul {
+  padding-left: 1.15rem;
+  margin-block: 0.3rem 0.55rem;
+}
+.call-semantic-fields {
+  display: grid;
+  gap: 4px;
+  margin: 0.4rem 0 0.65rem;
+}
+.call-semantic-fields > div {
+  display: grid;
+  grid-template-columns: minmax(6.5rem, 0.4fr) minmax(0, 1fr);
+  gap: 0.55rem;
+}
+.call-semantic-fields dt {
+  font-weight: 650;
+}
+.call-semantic-fields dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.call-reply-source {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 0.2rem 0.65rem;
+  font-size: 0.81rem;
+  margin: 0.65rem 0 0;
+}
+.call-reply-source dt {
+  opacity: 0.82;
+}
+.call-reply-source dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.call-raw {
+  border: 1px solid rgba(126, 143, 174, 0.3);
+  border-radius: 9px;
+}
+.call-raw > summary {
+  padding: 8px 10px;
+  cursor: pointer;
+}
+.call-raw > pre {
+  margin: 0;
+  padding: 8px 10px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.call-clip {
+  display: grid;
+  gap: 0.25rem;
+  margin-block: 0.5rem;
+}
+.call-clip audio {
+  width: 100%;
+  max-width: 28rem;
+}
+.call-tag {
+  display: inline-block;
+  border-radius: 999px;
+  padding: 2px 8px;
+  font-size: 0.75rem;
+  font-weight: 650;
+  background: rgba(126, 143, 174, 0.14);
+  text-transform: none;
+}
+.call-tag.action {
+  color: #bcd7ff;
+  background: #173363;
+}
+.call-tag.filler {
+  color: #f3d1fc;
+  background: #4e2864;
+}
+.call-chat-reply {
+  border-left: 3px solid #5d89e8;
+  border-radius: 7px;
+  background: rgba(88, 133, 238, 0.12);
+  padding: 10px 12px;
+}
+.call-chat-reply p,
+.call-step p {
+  margin: 6px 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.call-steps ol {
+  margin: 0;
+}
+.call-step {
+  border-left: 3px solid #6f7f97;
+  padding: 8px 10px;
+  background: rgba(126, 143, 174, 0.08);
+  border-radius: 6px;
+}
+.call-step.action {
+  border-left-color: #69a4ff;
+  background: rgba(88, 133, 238, 0.14);
+}
+.call-step.filler {
+  border-left-color: #dba2ef;
+  background: rgba(191, 100, 224, 0.14);
+}
+.call-step-label {
+  justify-content: flex-start;
+}
+.call-step-label time {
+  min-width: 3.7rem;
+  font-variant-numeric: tabular-nums;
+  font-size: 0.83rem;
+}
+.call-step .call-raw {
+  margin-top: 7px;
+}
+.call-manage,
+.call-message,
+.call-delete {
+  margin: 10px 12px;
+  padding: 12px;
+  border: 1px solid rgba(126, 143, 174, 0.28);
+  border-radius: 8px;
+}
+.call-range {
+  justify-content: flex-start;
+}
+.call-range label {
+  display: grid;
+  gap: 4px;
+}
+.call-delete {
+  border-color: #d86666;
+}
+.call-delete h3,
+.call-delete p {
+  margin: 0 0 9px;
+}
+.call-danger {
+  border-color: #df7070;
+}
+@media (max-width: 760px) {
+  .call-workspace-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .call-workspace-grid > aside {
+    border-right: 0;
+    border-bottom: 1px solid rgba(126, 143, 174, 0.24);
+  }
+  .call-list {
+    max-height: 240px;
+    overflow: auto;
+  }
+}
+
+@media (max-width: 520px) {
+  .call-turn-workspace {
+    height: auto;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 11rem) minmax(17rem, 53vh);
+  }
+  .call-turns {
+    border-right: 0;
+    border-bottom: 1px solid rgba(126, 143, 174, 0.3);
+  }
+}
+.call-step-note {
+  margin: 0 0 8px;
+}
+
+.call-recording-choice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 0;
+}
+.call-recording-choice .caption {
+  flex-basis: 100%;
+}
+
+.call-timing {
+  width: 100%;
+  table-layout: auto;
+  font-size: 0.8rem;
+}
+.call-timing th,
+.call-timing td {
+  padding: 0.35rem 0.25rem;
+  overflow-wrap: anywhere;
+}

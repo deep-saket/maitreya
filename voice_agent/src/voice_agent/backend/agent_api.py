@@ -95,6 +95,9 @@ async def acknowledge(id: str, value: ResponseAcknowledgment, request: Request):
 
 @router.post("/responses/cancel")
 async def cancel(value: ResponseCancellation, request: Request):
+    # The open check and epoch invalidation are synchronous. A slow reply
+    # holding the delivery lock must not block an interruption.
+    require_open_session(request, value.session_id)
     return request.app.state.agent.responses.cancel(
         value.session_id, value.turn_id, value.turn_revision
     )
@@ -106,8 +109,23 @@ async def event(value: UnderstandingEvent, request: Request):
         raise HTTPException(
             422, "Committed events are accepted only through the durable outbox."
         )
-    if not request.app.state.store.rows(
-        "SELECT id FROM sessions WHERE id=?", (value.session_id,)
-    ):
+    if value.event_type != "PROVISIONAL_UNDERSTANDING_UPDATED":
+        # These graph events synchronously invalidate the current revision.
+        require_open_session(request, value.session_id)
+        return await request.app.state.agent.handle_event(value)
+    if value.event_type != "PROVISIONAL_UNDERSTANDING_UPDATED":
+        require_open_session(request, value.session_id)
+        return await request.app.state.agent.handle_event(value)
+    async with request.app.state.event_runtime.tick_lock:
+        require_open_session(request, value.session_id)
+        return await request.app.state.agent.handle_event(value)
+
+
+def require_open_session(request: Request, session_id: str):
+    rows = request.app.state.store.rows(
+        "SELECT status FROM sessions WHERE id=?", (session_id,)
+    )
+    if not rows:
         raise HTTPException(404, "Session not found.")
-    return await request.app.state.agent.handle_event(value)
+    if rows[0]["status"] == "closed":
+        raise HTTPException(409, "Session is closed.")

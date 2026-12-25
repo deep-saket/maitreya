@@ -27,6 +27,7 @@ class EventRuntime:
 
     def __init__(self, store, agent, get_settings, client=None):
         self.store, self.agent, self.get_settings = store, agent, get_settings
+        self.tick_lock = asyncio.Lock()
         origin = os.getenv("STUDIO_REDIS_URL", "redis://127.0.0.1:6379/0")
         parsed = urlparse(origin)
         if parsed.scheme not in ("redis", "rediss") or not parsed.hostname:
@@ -152,6 +153,10 @@ class EventRuntime:
         await self.agent.consume(turn, input_text=input_text)
 
     async def tick(self):
+        async with self.tick_lock:
+            await self._tick()
+
+    async def _tick(self):
         mode = self.get_settings().event_transport
         if mode == "redis":
             state = await self.status()

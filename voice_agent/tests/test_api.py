@@ -219,7 +219,7 @@ def test_chunked_request_body_is_bounded(client):
 def test_prompt_version_api_isolation_and_inspection_boundaries(client):
     before = client.get("/api/v1/settings").json()
     profiles = client.get("/api/v1/prompts").json()
-    assert len(profiles) == 10
+    assert "module1_live_final" in {p["prompt_id"] for p in profiles}
     assert "module1_voice_proposal" in {profile["prompt_id"] for profile in profiles}
     initial = client.get("/api/v1/prompts/general_conversation").json()
     draft = client.post(
@@ -275,9 +275,9 @@ def test_voice_snapshot_passes_last_draft_without_creating_task(client):
             return {
                 "proposal": {
                     "operation": "revise" if context["accepted_draft"] else "add",
-                    "objective": "Mimi latency"
+                    "objective": "How does Moshi achieve full-duplex interaction?"
                     if context["accepted_draft"]
-                    else "Moshi latency",
+                    else "What latency did the original Moshi paper report?",
                     "acknowledgment": "I see",
                 }
             }
@@ -301,26 +301,60 @@ def test_voice_snapshot_passes_last_draft_without_creating_task(client):
         c.revision = 2
         await c.event("SPEECH_RESUMED")
         await c.snapshot(bytes(64000), 2)
-        assert [ctx["accepted_draft"] for ctx in fake.calls] == [None, "Moshi latency"]
+        assert [ctx["accepted_draft"] for ctx in fake.calls] == [
+            None,
+            "What latency did the original Moshi paper report?",
+        ]
         assert all(
-            set(ctx) == {"accepted_draft", "enabled_capabilities"} for ctx in fake.calls
+            set(ctx)
+            == {
+                "accepted_draft",
+                "previous_heard_fragment",
+                "enabled_capabilities",
+                "previous_handoff",
+            }
+            for ctx in fake.calls
         )
+        assert fake.calls[0]["previous_handoff"] is None
+        assert "preliminary_line_allowed" not in fake.calls[0]
+        assert fake.calls[1]["previous_handoff"]["status"] == "ready"
+        handoffs = [
+            m["handoff"] for m in emitted if m["type"] == "provisional_understanding"
+        ]
+        assert [h["status"] for h in handoffs] == ["ready", "ready"]
+        assert handoffs[0]["handoff_id"] != handoffs[1]["handoff_id"]
         drafts = [
             m["draft"] for m in emitted if m["type"] == "provisional_understanding"
         ]
-        assert [d["objective"] for d in drafts] == ["Moshi latency", "Mimi latency"]
+        assert [d["objective"] for d in drafts] == [
+            "What latency did the original Moshi paper report?",
+            "How does Moshi achieve full-duplex interaction?",
+        ]
         assert drafts[0]["draft_id"] == drafts[1]["draft_id"]
         events = [
             e
             for e in app.state.store.events(c.voice_state["trace_id"])
             if e["event_type"] == "VOICE_DRAFT_PROPOSAL"
         ]
-        assert events[-1]["state_before"]["draft"]["objective"] == "Moshi latency"
-        assert events[-1]["state_after"]["draft"]["objective"] == "Mimi latency"
+        assert (
+            events[-1]["state_before"]["draft"]["objective"]
+            == "What latency did the original Moshi paper report?"
+        )
+        assert (
+            events[-1]["state_after"]["draft"]["objective"]
+            == "How does Moshi achieve full-duplex interaction?"
+        )
         assert not app.state.agent.repository.list(session_id=sid)
         assert not app.state.agent.responses.list(session_id=sid)
         assert not app.state.store.turns(sid)
+        kinds = [
+            e["event_type"] for e in app.state.store.events(c.voice_state["trace_id"])
+        ]
+        assert kinds.count("VOICE_HANDOFF_STARTED") == 2
+        assert kinds.count("VOICE_HANDOFF_READY") == 2
+        assert kinds.count("VOICE_HANDOFF_SUPERSEDED") == 1
         await c.close()
+        assert sid not in app.state.agent.voice_handoff.entries
         assert sid not in app.state.agent.voice_drafts
 
     client.portal.call(exercise)

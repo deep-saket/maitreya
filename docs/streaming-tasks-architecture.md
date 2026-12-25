@@ -8,7 +8,7 @@ AudioWorklet/device resampling, bounded ordered PCM, Silero VAD, LiveKit acousti
 
 The context node separates empty/fixture conversation state, capability registry context, bounded published dialogue and operational task summaries. Prompt references are pinned before inference. Native streaming chat, incremental prefill, cache handles and token deltas are unsupported by the current Foundation contract. No hidden cache access is claimed.
 
-Experimental partial-audio snapshots are disabled by default. When enabled, independent complete-WAV requests are debounced (default five seconds and two seconds of new audio), bounded to one provisional request, revision checked and cancelled before final understanding. Snapshots are explicitly labeled as snapshots rather than native incremental decoding. They never commit turns or tasks. Failed/cancelled snapshots cannot overwrite newer candidates. Remote worker cancellation is not guaranteed.
+Global experimental snapshot settings remain available. Calls explicitly default progressive replies on, independently of recording, with two-second cadence and a one-second new-audio minimum. Independent WAV/delta requests are bounded to one hearing job and checked by revision. A snapshot may finish alongside acoustic endpointing; unfinished lower-priority work is cancelled before final Gemma inference. Snapshots are not native incremental decoding and never commit turns or tasks. Remote worker cancellation is not guaranteed.
 
 ## Module 2
 
@@ -22,9 +22,11 @@ Routing distinguishes supported retrieval, general conversation, in-domain missi
 
 `response/coordinator.py` uses the text-only Foundation adapter with immutable prompt versions and bounded published session context. It generates research, conversational, clarification and limitation text. Audio cannot enter the text adapter. Retrieved content is data and cannot grant tool permissions.
 
+`response/early.py` owns per-chunk response planning from extracted meaning, bounded dialogue, actual tasks/results and the current verified handoff. It emits typed candidates and explicit provenance decisions, with one cancellable two-second background request using the call's text deployment. Module 1 remains extraction-only. The controller owns quiet-gap selection and interruption; the speaker owns transient PCM and browser receipts. An exact fully rendered answer opening can be omitted from final speech while the durable written answer remains complete. See [ADR0013](adr/0013-response-owned-early-speech.md).
+
 Grounded generation is conservatively accepted only when it preserves the complete canonical answer. Unverified additions/paraphrases fall back to stored answer text, preserving review qualifications. This is an extractive safety gate, not comprehensive factual verification. Scientific source claims are not independently reviewed.
 
-Response epochs invalidate stale generation when new input or speech resumes. Cancelling a response does not cancel unrelated durable tasks. GENERATED/GENERATING, PUBLISHED_UI, ACKNOWLEDGED_UI, CANCELLED and FAILED metadata distinguish generation and UI receipt. An acknowledgment means the browser rendered the response, not that the user read or heard it. Spoken delivery is unavailable. Complete-response endpoints produce final text, never simulated token deltas.
+Response epochs invalidate stale generation when new input or speech resumes. Cancelling a response does not cancel unrelated durable tasks. GENERATED/GENERATING, PUBLISHED_UI, ACKNOWLEDGED_UI, CANCELLED and FAILED metadata distinguish generation and UI receipt. An acknowledgment means the browser rendered the response, not that the user read or heard it. Optional Foundation speech has separate scheduling and rendered-phrase receipts; those are not physical audibility measurements. Complete-response endpoints produce final text, never simulated token deltas.
 
 Engagement is disabled by default. A deterministic pause/cooldown policy waits while speech is active and only permits bounded acknowledgments during suitable incomplete pauses. It consumes actual provisional semantics; acknowledgments cannot create tasks, answer unfinished research questions or claim completion.
 
@@ -49,3 +51,6 @@ SQLite task/result writes and outbox insertion share transactions. LangGraph che
 ## Source references
 
 Core: `core.py`, `foundation.py`, `voice.py`. Generic orchestration: `orchestration/`. Response policy/context/coordinator: `response/`. Prompt registry: `prompts/`. Event transport: `events/runtime.py`. Bootstrap and validated routes: `backend/app.py`, `agent_api.py`, `prompt_api.py`, `inspection_api.py`. Domain isolation: `plugins/audio_llm_research_demo/`.
+
+
+With experimental snapshots enabled, a recognized read-only catalogue request can run as an in-memory handoff before the turn commits. See [progressive handoff ADR](adr/0007-progressive-read-only-handoff.md).

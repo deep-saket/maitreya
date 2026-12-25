@@ -4,6 +4,8 @@ FastAPI generates `/openapi.json`. `/docs` serves Swagger UI using the locally i
 
 The authoritative endpoint definitions are in [app.py](../voice_agent/src/voice_agent/backend/app.py). Critical session, settings and execution responses use Pydantic contracts; `/api/v1/contracts` exports the additional state/event schemas. Some inspection routes still return dictionaries. OpenAPI and generated TypeScript live in docs/openapi.json and frontend/src/generated/api.ts; make contracts and make contracts-check regenerate/check schema drift. Some new inspection payloads still have handwritten frontend views.
 
+HTTP and WebSocket access is loopback-only by default. An optional `STUDIO_PUBLIC_ORIGIN` admits one validated exact HTTPS origin and its public Host behind an authenticated tunnel; it does not add an authentication scheme or read-only role to the application. Unknown Hosts and cross-origin mutations remain rejected, and WebSockets require an allowed Origin. See [external access](public-access.md) for the edge authentication boundary.
+
 ## REST routes
 
 All routes below use the `/api/v1` prefix.
@@ -24,7 +26,7 @@ Settings updates carry the current version; stale versions return `409`. Wrong i
 
 ## Telemetry WebSocket
 
-Connect to `/api/v1/ws/telemetry?after=N` from an allowed loopback studio origin. The initial `snapshot` gives authoritative session records. Subsequent `EventEnvelope` messages contain `type: event`, `schema_version: 1`, the global `sequence`, and a `TraceEvent`. The event also carries its sequence for the current frontend client.
+Connect to `/api/v1/ws/telemetry?after=N` from an allowed loopback studio origin or the explicitly configured HTTPS public origin. The initial `snapshot` gives authoritative session records. Subsequent `EventEnvelope` messages contain `type: event`, `schema_version: 1`, the global `sequence`, and a `TraceEvent`. The event also carries its sequence for the current frontend client.
 
 Reconnect using the last applied global sequence. A client can request `{type: "resync", after: N}`. The frontend rejects stale sequences and duplicate event IDs. Historical events remain queryable over REST. Explicit gap announcements and pagination remain open work; the current read batch is bounded.
 
@@ -66,7 +68,7 @@ All routes use /api/v1. Pydantic owns request validation; OpenAPI is authoritati
 | SQLite | GET /storage/tables; GET /storage/records?table=sessions&offset=0&limit=30; fixed tables only, limit ≤100, no audio BLOB or arbitrary SQL |
 | Text playground | POST /playground/text uses the text-only adapter and isolated messages, with no task/session mutation |
 
-Assistant text is delivered as complete response records, polled by the UI. Native token streaming is unsupported by the current Foundation contract; no synthetic deltas are emitted. UI acknowledgment only records rendering, not reading or hearing. Spoken delivery is unavailable. Invalid profile/version/catalogue identities return explicit errors; failed model prompt tests cannot activate a profile.
+Assistant text is delivered as complete response records, polled by the UI. Native token streaming is unsupported by the current Foundation contract; no synthetic deltas are emitted. UI acknowledgment only records rendering, not reading or hearing. Optional voice-connection synthesis/playback is reported separately in voice events; text publication alone does not prove speech delivery. Invalid profile/version/catalogue identities return explicit errors; failed model prompt tests cannot activate a profile.
 
 ### Opt-in voice proposal diagnostics
 
@@ -81,3 +83,31 @@ Continuous audio treats exact digital zero as known silence without claiming a m
 ### Readiness and capture ownership
 
 GET /playground/readiness returns typed gateway, coordination and operation-specific role checks, compatible choices and explicit blockers. Query overrides select exact audio/VAD/turn identities without persisting configuration. It does not run inference or imply worker reachability. Saved incompatible identities remain blocked instead of silently selecting another model. The browser starts capture only after the profile is ready and locks competing manual/automatic input lifecycles until completion/cancel. VAD output intervals must be finite, ordered and bounded by the actual submitted clip.
+
+
+Provisional voice messages can include handoff metadata. The trace emits VOICE_HANDOFF_STARTED, VOICE_HANDOFF_READY, VOICE_HANDOFF_SUPERSEDED and VOICE_HANDOFF_FAILED. These describe preparation, not durable task or reply state.
+
+
+Automatic acoustic turn finalization uses the versioned module1_live_final compact schema (turn_shape, speech_act, and objectives). VOICE_FINAL_TIMEOUT is a non-terminal voice status. VOICE_CLARIFICATION_NEEDED is an ephemeral clarification; neither commits a turn.
+
+### Saved calls
+- Start a fresh continuous-voice session with `retain_call: true` in its WebSocket start message to opt into input-only recording. The Calls page discloses retention before microphone access. Programmatic callers that omit the flag remain non-retaining. This is separate from the always-false turn checkpoint retention setting.
+- `GET /api/v1/calls` lists saved calls. `GET /api/v1/calls/{id}` groups actual events into numbered speech attempts, including incomplete and failed attempts, with final semantic state and published text when present.
+- `GET /api/v1/calls/{id}/audio` serves a private, non-cacheable mono PCM16 16 kHz WAV with byte ranges. Recordings are available after hang-up and limited to 20 minutes. Past calls without recording are not reconstructed; a process crash before finalization leaves an interrupted card without a sample.
+- `POST /api/v1/calls/delete` takes one selector: `{"ids":["…"]}`, `{"from":"…","to":"…"}` (timezone-aware, inclusive start/exclusive end), or `{"all":true}`. Active calls are blocked. A relevant Redis or checkpoint failure prevents reporting success. Operator-managed backups and independent fixtures are outside this operation.
+- New retained calls can expose `steps[].clip_url`; `GET /api/v1/calls/{id}/clips/{clip_id}/audio` serves the exact PCM passed to that listener invocation as WAV, not a guessed slice. Listener recordings have an independent 64 MiB per-call cap and are deleted with the parent call. Missing links on old events are not backfilled. `reply_source` describes the separate text reply, including its model, prompt and source task count when available.
+
+### Spoken output on a call
+The voice WebSocket start accepts optional `speak_replies: true`. Maitreya sends `assistant_audio` frames with playback ID, `kind` (reply or acknowledgment), sample rate and base64 PCM16 little-endian mono data. `assistant_audio_done` ends a stream while allowing queued audio to finish; `assistant_audio_stop` discards buffered playback, and `assistant_audio_unavailable` leaves the text usable. These events do not create tool tasks or retained output audio.
+
+`progressive_replies` is an independent strict boolean start option. Calls sends true by default; explicit false disables snapshots even when recording. If omitted, the server uses existing global settings or the archived-call default. The ready message returns its effective value and interval. Enabled calls use delta snapshots by default with no dependency on PCM retention; a supplied `snapshot_input_mode` can select cumulative instead. `VoiceSessionOptions`, `EarlyResponseContext` and `EarlySpeechCandidate` are exported by `/api/v1/contracts`.
+
+Module 1's `heard_fragment` is extracted meaning, not an answer or guaranteed transcript. Module 3 emits `VOICE_RESPONSE_CONTEXT`, `VOICE_EARLY_SPEECH_PROPOSED`, `VOICE_EARLY_SPEECH_DECISION`, `VOICE_EARLY_SPEECH_SELECTED` and `VOICE_EARLY_SPEECH_DISCARDED`. Inspect `chunk_id`, draft/revision, actual model input, candidate kind/basis and explicit reason. A proposed/selected candidate is not proof of playback. Interim TTS uses `kind: progress` with `progress_kind: answer_prefix` in its events. Scheduling and rendered-phrase receipts apply to interim output too. `VOICE_REPLY_CONTINUATION` records exact-prefix omission from speech only; written responses remain complete. These asynchronous components are separate from exported compiled LangGraph topology.
+
+Saved-call steps can include monotonic-derived `duration_ms` and call-relative `timing_start_ms` alongside the event's `at_ms`. Partial snapshots include their actual input slice and prior cursor; new recorded calls default to delta, and an isolated comparator can set `snapshot_input_mode: "cumulative"` on start. A client that schedules the first final reply frame may send `assistant_playback_timing` with the current `playback_id` and `schedule_delay_ms`; it is accepted once per reply and describes scheduler, not device, timing.
+
+### Call archive consent and responsive cancellation
+
+The voice start message can set `archive_call:true` to save call metadata/text/events without raw audio. `retain_call:true` is an explicit opt-in to microphone PCM and exact listener clips and also enables the archive for older clients. The normal UI defaults retention off and provides a per-call checkbox. Metadata-only completed calls preserve duration but have no input/clip audio endpoint. Playback output is never stored as the call's microphone recording. Recording remains bounded per call; aggregate retention policy is tracked separately.
+
+Response cancellation and interruption do not wait on the event dispatch lock. They validate the open session and invalidate its epoch promptly; provisional graph updates remain coordinated with purge. Committed `call_draft_id` fences reuse of the exact draft's preliminary read-only result.

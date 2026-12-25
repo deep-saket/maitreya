@@ -3,6 +3,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, model_validator
 
 NON_FINAL_UNDERSTANDING_ERROR = "Provisional understanding cannot commit a turn."
+VOICE_FINAL_TIMEOUT = "Final audio interpretation did not finish in time. Nothing was saved; please try again."
 PAUSE_NOT_CONFIRMED = "Long pause: no complete request was confirmed."
 VOICE_REFERENCE_REQUIRED = (
     "A reference needs clarification before a voice turn can commit."
@@ -38,15 +39,43 @@ class VADResult(Contract):
 
 
 class VoiceProposal(Contract):
-    """Advisory only. The model never receives permission or durable task IDs."""
+    """Extraction only. Response composition belongs to the response layer."""
 
     operation: Literal["add", "revise", "drop", "no_change"]
     objective: str | None = Field(default=None, max_length=240)
-    acknowledgment: str | None = Field(default=None, max_length=96)
+    heard_fragment: str | None = Field(
+        default=None,
+        max_length=240,
+        description="Clearly heard meaning from this chunk, without completing or answering it.",
+    )
+    acknowledgment: str | None = Field(
+        default=None,
+        max_length=96,
+        json_schema_extra={"deprecated": True},
+        description="Legacy suggestion only; new hearing prompts leave speech to the response layer.",
+    )
 
 
-class PauseUnderstanding(Contract):
+class VoiceObjectiveDetails(Contract):
+    """Optional evidence from the spoken request, not tool results or task inputs."""
+
+    entities: dict[str, Any] | None = Field(default=None, max_length=12)
+    parameters: dict[str, Any] | None = Field(default=None, max_length=12)
+    constraints: list[str] | None = Field(default=None, max_length=12)
+    dependencies: list[str] | None = Field(default=None, max_length=12)
+
+    def grounded_fields(self, keep: bool) -> dict[str, Any]:
+        return {
+            "entities": (self.entities or {}) if keep else {},
+            "parameters": (self.parameters or {}) if keep else {},
+            "constraints": (self.constraints or []) if keep else [],
+            "dependencies": (self.dependencies or []) if keep else [],
+        }
+
+
+class PauseUnderstanding(VoiceObjectiveDetails):
     completed: bool = Field(strict=True)
+    objectives: list[str] | None = Field(default=None, max_length=12)
     objective: str | None = Field(default=None, max_length=320)
 
 
@@ -68,6 +97,14 @@ class SemanticUnderstandingState(Contract):
     context_provenance: dict = Field(default_factory=dict)
     understanding_status: Literal["PROVISIONAL", "FINAL"] = "FINAL"
     domain_extensions: dict = Field(default_factory=dict)
+
+
+class LiveFinalUnderstanding(VoiceObjectiveDetails):
+    turn_shape: Literal["single", "addition", "correction"] = "single"
+    speech_act: Literal[
+        "question", "request", "statement", "incomplete", "clarification_needed"
+    ]
+    objectives: list[str] = Field(max_length=12)
 
 
 class Settings(Contract):
@@ -191,6 +228,7 @@ class CommittedUnderstandingState(Contract):
     boundary: Literal["text_submit", "manual_stop", "upload", "automatic_turn"]
     audio_retained: Literal[False] = False
     turn_revision: int = 1
+    call_draft_id: str | None = Field(default=None, min_length=1, max_length=100)
     latency_ms: float
     response_epoch: int | None = Field(default=None, ge=0)
     prompt_references: dict = Field(default_factory=dict)

@@ -12,6 +12,7 @@ from langgraph.graph import END, START, StateGraph
 from .contracts import (
     NON_FINAL_UNDERSTANDING_ERROR,
     PAUSE_NOT_CONFIRMED,
+    VOICE_FINAL_TIMEOUT,
     VOICE_REFERENCE_REQUIRED,
     CommittedUnderstandingState,
     Input,
@@ -22,6 +23,7 @@ from .contracts import (
 from .foundation import validate_audio
 from .observability.state_diff import state_diff
 from .storage import now, redact, uid
+from .voice_preliminary import is_listener_instruction, is_voice_fragment
 
 FIXTURES = {
     "travel": {
@@ -50,11 +52,15 @@ class AgentState(TypedDict, total=False):
     session_id: str
     configuration: dict
     turn_revision: int
+    draft_turn_id: str | None
     response_epoch: int | None
     input_mode: str
     pause_confirmation: bool
     started_at: float
     audio_duration: float | None
+
+
+AUTOMATIC_VOICE_INFERENCE_SECONDS = 12
 
 
 class Engine:
@@ -105,6 +111,8 @@ class Engine:
         graph_node_id=None,
         module_id="module-1",
     ):
+        if draft_id := state.get("draft_turn_id"):
+            after = {**after, "call_draft_id": draft_id}
         previous = self.store.rows(
             "SELECT payload FROM events WHERE trace_id=? ORDER BY seq DESC LIMIT 1",
             (state["trace_id"],),
@@ -217,16 +225,77 @@ class Engine:
             if s.get("pause_confirmation")
             else {}
         )
-        return {
-            "result": redact(
-                await self.gateway.understand(
-                    item, Settings(**s["configuration"]), s["context"], **args
-                )
-            )
-        }
+        cfg = Settings(**s["configuration"])
+        try:
+            if item.audio and item.boundary == "automatic_turn":
+                async with asyncio.timeout(
+                    min(cfg.timeout_seconds, AUTOMATIC_VOICE_INFERENCE_SECONDS)
+                ):
+                    result = await self.gateway.understand(
+                        item, cfg, s["context"], **args
+                    )
+            else:
+                result = await self.gateway.understand(item, cfg, s["context"], **args)
+        except TimeoutError:
+            if item.audio and item.boundary == "automatic_turn":
+                raise ValueError(VOICE_FINAL_TIMEOUT) from None
+            raise
+        return {"result": redact(result)}
 
     async def validate(self, s):
         semantic = SemanticUnderstandingState.model_validate(s["result"]["semantic"])
+        if s["input_mode"] == "audio":
+            objectives = [
+                x
+                for x in semantic.objectives
+                if not (is_listener_instruction(x) or is_voice_fragment(x))
+            ]
+            if len(objectives) != len(semantic.objectives) or is_listener_instruction(
+                semantic.intent
+            ):
+                if not objectives:
+                    raise ValueError(
+                        PAUSE_NOT_CONFIRMED
+                        if s.get("pause_confirmation")
+                        else NON_FINAL_UNDERSTANDING_ERROR
+                    )
+                semantic = semantic.model_copy(
+                    update={"objectives": objectives, "intent": "; ".join(objectives)}
+                )
+        if s["input_mode"] == "audio" and semantic.speech_act == "clarification_needed":
+            raise ValueError(VOICE_REFERENCE_REQUIRED)
+        if s["input_mode"] == "audio" and semantic.objectives:
+            if s["input"].get("boundary") == "automatic_turn" and any(
+                re.search(
+                    r"\bcompare\b.+\b(?:with|to|and)$",
+                    x.strip().rstrip("?.!,… ").lower(),
+                )
+                for x in semantic.objectives
+            ):
+                raise ValueError(
+                    PAUSE_NOT_CONFIRMED
+                    if s.get("pause_confirmation")
+                    else NON_FINAL_UNDERSTANDING_ERROR
+                )
+            no_history = (
+                not s.get("context", {}).get("conversation_context", {}).get("messages")
+            )
+            standalone_reference = (
+                no_history
+                and len(semantic.objectives) == 1
+                and not semantic.objectives[0]
+                .strip()
+                .rstrip(".? ")
+                .lower()
+                .endswith((" and", " with", " for", " or"))
+                and re.fullmatch(
+                    r"(?:what|how) (?:is|was|are|were) (?:its|their) [A-Za-z][A-Za-z -]{1,60}[?.]?",
+                    semantic.objectives[0].strip(),
+                    re.IGNORECASE,
+                )
+            )
+            if standalone_reference:
+                raise ValueError(VOICE_REFERENCE_REQUIRED)
         if s.get("pause_confirmation") and (
             s["result"]["semantic"].get("understanding_status") != "FINAL"
             or not semantic.objectives
@@ -283,6 +352,7 @@ class Engine:
             "model": s["result"]["model"],
             "commitment_status": "committed",
             "turn_revision": s.get("turn_revision", 1),
+            "call_draft_id": s.get("draft_turn_id"),
             "response_epoch": s.get("response_epoch"),
             "created_at": now(),
             "input_mode": s["input_mode"],
@@ -317,9 +387,18 @@ class Engine:
         guard=None,
         revision=1,
         pause_confirmation=False,
+        call_draft_id=None,
+        listener_clip_id=None,
     ):
         result = await self._execute(
-            session_id, item, settings, guard, revision, pause_confirmation
+            session_id,
+            item,
+            settings,
+            guard,
+            revision,
+            pause_confirmation,
+            call_draft_id,
+            listener_clip_id,
         )
         if result.get("turn") and self.on_committed:
             await self.on_committed(result["turn"])
@@ -333,6 +412,8 @@ class Engine:
         guard=None,
         revision=1,
         pause_confirmation=False,
+        call_draft_id=None,
+        listener_clip_id=None,
     ):
         if not item.audio and (not item.text or not item.text.strip()):
             raise ValueError("Nonempty text or PCM WAV audio is required.")
@@ -365,6 +446,7 @@ class Engine:
                 "session_id": session_id,
                 "state_version": 0,
                 "turn_revision": revision,
+                "draft_turn_id": call_draft_id,
                 "input_mode": "audio" if item.audio else "text",
                 "pause_confirmation": pause_confirmation,
                 "started_at": time.monotonic(),
@@ -372,6 +454,10 @@ class Engine:
             }
             retained = item.model_dump(exclude={"audio"})
             retained["replay_available"] = not bool(item.audio)
+            if call_draft_id:
+                retained["call_draft_id"] = call_draft_id
+            if listener_clip_id:
+                retained["listener_clip_id"] = listener_clip_id
             self.store.write(
                 "INSERT INTO traces VALUES(?,?,?,?,?,?,?)",
                 (

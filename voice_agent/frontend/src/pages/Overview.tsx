@@ -121,7 +121,7 @@ export function Overview() {
               <button
                 onClick={() => useStudio.getState().go("Agent Playground")}
               >
-                Open playground <ArrowUpRight size={14} />
+                Open Calls <ArrowUpRight size={14} />
               </button>
             </div>
           </Panel>

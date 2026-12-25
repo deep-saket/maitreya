@@ -38,7 +38,7 @@ export const useStudio = create<{
   connection: (value: boolean) => void;
   resetTelemetry: () => void;
 }>((set) => ({
-  page: "Overview",
+  page: "Agent Playground",
   session: "",
   trace: "",
   events: [],

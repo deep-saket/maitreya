@@ -20,6 +20,7 @@ from .registry import CapabilityRegistry
 from .schemas import ObjectiveDecision, TaskResult, UnderstandingEvent
 from .selector import CapabilitySelector
 from .task_repository import TaskRepository
+from .voice_handoff import VoiceHandoff
 
 
 class AgentState(TypedDict, total=False):
@@ -46,11 +47,13 @@ class AgentCoordinator:
         emit=None,
         get_settings=None,
         checkpointer=None,
+        voice_handoff_capabilities=(),
     ):
         self.store = store
         self.registry = registry or CapabilityRegistry()
         self.repository = TaskRepository(store)
         self.selector = CapabilitySelector(self.registry)
+        self.voice_handoff = VoiceHandoff(self.registry, voice_handoff_capabilities)
         self.responses = ResponseCoordinator(
             self.repository, gateway, prompts, get_settings
         )
@@ -273,6 +276,7 @@ class AgentCoordinator:
             "revision": revision,
             "audio_boundary_ms": boundary_ms,
             "objective": objective,
+            "heard_fragment": redact(proposal.heard_fragment),
         }
         self.voice_drafts[session_id] = after
         return {"before": before, "after": dict(after), "applied": applied}
@@ -464,6 +468,17 @@ class AgentCoordinator:
             try:
                 if definition is None:
                     raise ValueError("Capability disabled before execution.")
+                warm = self.voice_handoff.take(state["request"], task, definition)
+                if warm:
+                    handoff_id, output = warm
+                    outcomes.append(
+                        {
+                            "task_id": task.task_id,
+                            "output": output,
+                            "voice_handoff_id": handoff_id,
+                        }
+                    )
+                    continue
                 plugin = self.registry.plugins[definition.plugin_id]
                 params = dict(task.input_payload)
                 catalogue_version = params.pop("catalogue_version", None)

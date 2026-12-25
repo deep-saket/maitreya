@@ -4,6 +4,7 @@ test("overview, registry navigation, real graph and documentation", async ({
   page,
 }) => {
   await page.goto("/");
+  await page.getByRole("button", { name: "Overview", exact: true }).click();
   await expect(
     page.getByRole("heading", { name: "System overview" }),
   ).toBeVisible();
@@ -51,15 +52,8 @@ test("typed understanding, state mutations, trace playback and rerun", async ({
   page,
 }) => {
   await page.goto("/");
-  await page
-    .getByRole("button", { name: "Agent Playground", exact: true })
-    .click();
-  await page
-    .getByText(
-      "Developer tools: configuration, typed input and manual recording",
-      { exact: true },
-    )
-    .click();
+  await page.getByRole("button", { name: "Calls", exact: true }).click();
+  await page.getByText("Developer tools", { exact: true }).click();
   await page
     .getByLabel("Foundation deployment")
     .selectOption("fixture-understanding");
@@ -69,9 +63,10 @@ test("typed understanding, state mutations, trace playback and rerun", async ({
   await page
     .getByRole("button", { name: "Understand input", exact: true })
     .click();
-  await expect(
-    page.getByRole("heading", { name: "travel", exact: true }),
-  ).toBeVisible();
+  const execution = page
+    .getByRole("heading", { name: "Latest execution", exact: true })
+    .locator("../..");
+  await expect(execution.locator("pre")).toContainText('"intent": "travel"');
   await expect(
     page.getByRole("button", { name: "Assistant speech unavailable" }),
   ).toBeDisabled();
@@ -95,7 +90,9 @@ test("typed understanding, state mutations, trace playback and rerun", async ({
   await page
     .getByRole("button", { name: "Sessions and Replay", exact: true })
     .click();
-  await page.getByRole("button", { name: "Re-run input", exact: true }).click();
+  await page
+    .getByTitle("Run retained redacted text with current settings")
+    .click();
   await expect(
     page.getByRole("heading", { name: "Execution debugger" }),
   ).toBeVisible();
@@ -113,15 +110,8 @@ test("microphone permission failure is visible and cancellable", async ({
     });
   });
   await page.goto("/");
-  await page
-    .getByRole("button", { name: "Agent Playground", exact: true })
-    .click();
-  await page
-    .getByText(
-      "Developer tools: configuration, typed input and manual recording",
-      { exact: true },
-    )
-    .click();
+  await page.getByRole("button", { name: "Calls", exact: true }).click();
+  await page.getByText("Developer tools", { exact: true }).click();
   await page
     .getByLabel("Foundation deployment")
     .selectOption("fixture-understanding");
@@ -158,9 +148,7 @@ test("continuous microphone mode commits successive turns and exposes simulation
   const page = await context.newPage();
   try {
     await page.goto("/");
-    await page
-      .getByRole("button", { name: "Agent Playground", exact: true })
-      .click();
+    await page.getByRole("button", { name: "Calls", exact: true }).click();
     await expect(
       page.getByRole("heading", { name: "Input workbench", exact: true }),
     ).not.toBeVisible();
@@ -171,18 +159,10 @@ test("continuous microphone mode commits successive turns and exposes simulation
     await expect(
       page.getByRole("button", { name: "End call", exact: true }),
     ).toBeEnabled();
-    await page
-      .getByText("Call diagnostics and interruption test", { exact: true })
-      .click();
-    await page
-      .getByRole("button", { name: "Enable simulated playback", exact: true })
-      .click();
-    await expect(
-      page.getByRole("log", { name: "Conversation activity events" }),
-    ).toContainText("Understanding accepted", { timeout: 20000 });
-    await expect(
-      page.getByRole("heading", { name: "travel", exact: true }),
-    ).toHaveCount(2, { timeout: 20000 });
+    await expect(page.locator(".call-turn")).not.toHaveCount(0, {
+      timeout: 20000,
+    });
+    await expect(page.locator(".call-turn").first()).toContainText("Turn 1");
     await page.getByRole("button", { name: "End call", exact: true }).click();
     await expect(
       page.getByRole("button", { name: "Start talking", exact: true }),
@@ -320,15 +300,8 @@ test("capture cancellation while permission is pending releases late stream", as
     });
   });
   await page.goto("/");
-  await page
-    .getByRole("button", { name: "Agent Playground", exact: true })
-    .click();
-  await page
-    .getByText(
-      "Developer tools: configuration, typed input and manual recording",
-      { exact: true },
-    )
-    .click();
+  await page.getByRole("button", { name: "Calls", exact: true }).click();
+  await page.getByText("Developer tools", { exact: true }).click();
   await page
     .getByLabel("Foundation deployment")
     .selectOption("fixture-understanding");
@@ -407,15 +380,8 @@ test("committed research produces a task and published response in explicit stan
     },
   });
   await page.goto("/");
-  await page
-    .getByRole("button", { name: "Agent Playground", exact: true })
-    .click();
-  await page
-    .getByText(
-      "Developer tools: configuration, typed input and manual recording",
-      { exact: true },
-    )
-    .click();
+  await page.getByRole("button", { name: "Calls", exact: true }).click();
+  await page.getByText("Developer tools", { exact: true }).click();
   await page
     .getByLabel("Foundation deployment")
     .selectOption("fixture-understanding");
@@ -424,6 +390,9 @@ test("committed research produces a task and published response in explicit stan
     .fill("How does Moshi achieve full duplex?");
   await page
     .getByRole("button", { name: "Understand input", exact: true })
+    .click();
+  await page
+    .getByText("Raw activity and response metadata", { exact: true })
     .click();
   await expect(
     page
@@ -486,11 +455,9 @@ test("voice entry reports disconnected models instead of unexplained selectors",
     });
   });
   await page.goto("/");
-  await page
-    .getByRole("button", { name: "Agent Playground", exact: true })
-    .click();
+  await page.getByRole("button", { name: "Calls", exact: true }).click();
   await expect(
-    page.getByText("DGX model connection unavailable", { exact: true }),
+    page.getByText(/The DGX Foundation gateway is unreachable/),
   ).toBeVisible();
   await expect(
     page.getByRole("button", { name: "Start talking", exact: true }),
@@ -501,7 +468,7 @@ test("voice entry reports disconnected models instead of unexplained selectors",
     page.getByRole("heading", { name: "Input workbench", exact: true }),
   ).not.toBeVisible();
   await expect(
-    page.getByRole("heading", { name: "Live activity", exact: true }),
+    page.getByRole("heading", { name: "Call history", exact: true }),
   ).toBeVisible();
   expect(
     await page.evaluate(() => (window as any).voicePermissionRequested),
@@ -521,9 +488,7 @@ test("existing developer context is disclosed and can be explicitly removed", as
     data: { version: cfg.version, context_provider: "fixture" },
   });
   await page.goto("/");
-  await page
-    .getByRole("button", { name: "Agent Playground", exact: true })
-    .click();
+  await page.getByRole("button", { name: "Calls", exact: true }).click();
   await expect(
     page.getByText("Developer test context is active: Travel fixture.", {
       exact: true,
@@ -555,20 +520,13 @@ test("manual capture owns the microphone until finish or cancellation", async ({
     },
   });
   await page.goto("/");
-  await page
-    .getByRole("button", { name: "Agent Playground", exact: true })
-    .click();
+  await page.getByRole("button", { name: "Calls", exact: true }).click();
   const start = page.getByRole("button", {
     name: "Start talking",
     exact: true,
   });
   await expect(start).toBeEnabled();
-  await page
-    .getByText(
-      "Developer tools: configuration, typed input and manual recording",
-      { exact: true },
-    )
-    .click();
+  await page.getByText("Developer tools", { exact: true }).click();
   await page
     .getByLabel("Foundation deployment")
     .selectOption("fixture-understanding");

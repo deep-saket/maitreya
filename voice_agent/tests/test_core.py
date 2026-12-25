@@ -313,3 +313,81 @@ def test_audio_validation_rejects_zero_sample_rate_without_server_error():
     invalid = "data:audio/wav;base64," + base64.b64encode(raw).decode()
     with pytest.raises(ValueError, match="16 kHz"):
         validate_audio(invalid)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "shape, expected",
+    [
+        ("correction", ["How does Moshi work?"]),
+        ("addition", ["What latency was reported?", "How does Moshi work?"]),
+    ],
+)
+async def test_live_final_routes_only_current_objectives(
+    store, monkeypatch, shape, expected
+):
+    from voice_agent.prompts.registry import PromptRegistry
+    from voice_agent.voice import pcm_wav
+
+    gateway = FoundationGateway(PromptRegistry(store))
+
+    async def choose(*args):
+        return {"deployment_id": "pinned"}
+
+    async def respond(method, path, payload, timeout):
+        assert payload["primary_id"] == "pinned"
+        prompt = payload["request"]["messages"][0]["content"]
+        assert "turn_shape" in prompt and "private operational data" not in prompt
+        return {
+            "attempts": [
+                {
+                    "deployment_id": "pinned",
+                    "message": json.dumps(
+                        {
+                            "turn_shape": shape,
+                            "speech_act": "question",
+                            "objectives": [
+                                "What latency was reported?",
+                                "How does Moshi work?",
+                            ],
+                        }
+                    ),
+                }
+            ]
+        }
+
+    monkeypatch.setattr(gateway, "select", choose)
+    monkeypatch.setattr(gateway, "request", respond)
+    result = await gateway.understand(
+        Input(
+            audio=pcm_wav(bytes(32000)),
+            deployment_id="pinned",
+            boundary="automatic_turn",
+        ),
+        Settings(),
+        {"operational_context": "private operational data"},
+    )
+    assert result["semantic"]["objectives"] == expected
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("utterance", ["Understand the spoken user input.", "as well"])
+async def test_listener_instruction_or_fragment_is_never_committed(store, utterance):
+    class Echo(FixtureGateway):
+        async def understand(self, *args, **kwargs):
+            out = await super().understand(*args)
+            out["semantic"].update(
+                speech_act="statement",
+                intent=utterance,
+                objectives=[utterance],
+                understanding_status="FINAL",
+            )
+            return out
+
+    sid = store.session()["id"]
+    result = await Engine(store, Echo()).execute(
+        sid, Input(audio=audio_url(), boundary="automatic_turn"), Settings()
+    )
+    assert result["turn"] is None
+    assert not store.turns(sid)
+    assert not store.rows("SELECT * FROM outbox")

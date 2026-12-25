@@ -439,17 +439,19 @@ async def test_digital_silence_skips_vad_without_dropping_nonzero_pcm(tmp_path):
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("pause_confirmation", [False, True])
 async def test_unresolved_spoken_reference_requests_clarification_without_commit(
     tmp_path,
+    pause_confirmation,
 ):
     class Unresolved(VoiceFixture):
         async def understand(self, *args, **kwargs):
-            out = await super().understand(*args, **kwargs)
+            out = await super().understand(*args)
             out["semantic"].update(
                 speech_act="question",
                 intent="Ask about latency",
                 objectives=["What is its latency?"],
-                ambiguities=["The pronoun its has no known referent."],
+                ambiguities=[],
                 understanding_status="PROVISIONAL",
             )
             return out
@@ -467,7 +469,9 @@ async def test_unresolved_spoken_reference_requests_clarification_without_commit
     )
     c.active.extend(b"\x01\x00" * 16000)
     try:
-        await c.finalize(bytes(c.active), c.revision)
+        await c.finalize(
+            bytes(c.active), c.revision, pause_confirmation=pause_confirmation
+        )
         clarification = next(
             m for m in sent if m.get("event_type") == "VOICE_CLARIFICATION_NEEDED"
         )
@@ -542,7 +546,9 @@ async def test_resumed_slice_only_checked_after_explicit_combined_clip_hold(
         async def understand(self, item, settings, context, profile_override=None):
             from voice_agent.foundation import GatewayError, validate_audio
 
-            assert profile_override == "module1_pause_confirmation"
+            assert profile_override == (
+                "module1_pause_confirmation" if not self.durations else None
+            )
             self.durations.append(validate_audio(item.audio)[1])
             if transport_failure:
                 raise GatewayError("No connection")
@@ -579,4 +585,292 @@ async def test_resumed_slice_only_checked_after_explicit_combined_clip_hold(
         ) == (not transport_failure)
     finally:
         await c.close()
+        store.db.close()
+
+
+@pytest.mark.asyncio
+async def test_final_voice_timeout_rearms_without_commit_or_automatic_retry(
+    tmp_path, monkeypatch
+):
+    from voice_agent import core
+
+    monkeypatch.setattr(core, "AUTOMATIC_VOICE_INFERENCE_SECONDS", 0.01)
+
+    class SlowOnce(VoiceFixture):
+        calls = 0
+        cancelled = False
+
+        async def understand(self, *args, **kwargs):
+            self.calls += 1
+            if self.calls == 1:
+                try:
+                    await asyncio.Event().wait()
+                finally:
+                    self.cancelled = True
+            return await super().understand(*args, **kwargs)
+
+    store = Store(str(tmp_path / "final-timeout.db"))
+    gateway = SlowOnce()
+    sent = []
+
+    async def send(message):
+        sent.append(message)
+
+    sid = store.session()["id"]
+    c = VoiceController(
+        Engine(store, gateway), gateway, sid, Settings(), "vad", "turn", "gemma", send
+    )
+    audio = bytes(32000)
+    try:
+        c.active.extend(audio)
+        await c.finalize(audio, c.revision)
+        assert gateway.cancelled and gateway.calls == 1
+        assert not store.turns(sid) and not c.active and not c.closed
+        assert any(m.get("event_type") == "VOICE_FINAL_TIMEOUT" for m in sent)
+        c.revision += 1
+        c.active.extend(audio)
+        await c.finalize(audio, c.revision)
+        assert gateway.calls == 2 and len(store.turns(sid)) == 1
+    finally:
+        await c.close()
+        store.db.close()
+
+
+@pytest.mark.asyncio
+async def test_dangling_comparison_stays_uncommitted_even_when_model_calls_it_complete(
+    tmp_path,
+):
+    class Premature(VoiceFixture):
+        async def understand(self, *args):
+            out = await super().understand(*args)
+            out["semantic"].update(
+                speech_act="question", objectives=["Can you compare Moshi with?"]
+            )
+            return out
+
+    store = Store(str(tmp_path / "unfinished.db"))
+    gateway = Premature()
+    events = []
+
+    async def send(event):
+        events.append(event)
+
+    sid = store.session()["id"]
+    c = VoiceController(
+        Engine(store, gateway), gateway, sid, Settings(), "vad", "turn", "gemma", send
+    )
+    try:
+        c.active.extend(bytes(32000))
+        await c.finalize(bytes(c.active), c.revision)
+        assert not store.turns(sid)
+        assert c.active and not c.closed
+        assert any(e.get("event_type") == "SEMANTIC_UNDERSTANDING_HELD" for e in events)
+    finally:
+        await c.close()
+        store.db.close()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("pause_confirmation", [False, True])
+async def test_explicit_missing_reference_without_objectives_still_asks_clarification(
+    tmp_path, pause_confirmation
+):
+    class MissingReference(VoiceFixture):
+        async def understand(self, *args, **kwargs):
+            out = await super().understand(*args)
+            out["semantic"].update(
+                speech_act="clarification_needed",
+                intent="",
+                objectives=[],
+                understanding_status="PROVISIONAL",
+            )
+            return out
+
+    store = Store(str(tmp_path / "missing-referent.db"))
+    gateway = MissingReference()
+    sent = []
+
+    async def send(message):
+        sent.append(message)
+
+    session = store.session()["id"]
+    controller = VoiceController(
+        Engine(store, gateway),
+        gateway,
+        session,
+        Settings(),
+        "vad",
+        "turn",
+        "gemma",
+        send,
+    )
+    controller.active.extend(bytes(32000))
+    try:
+        await controller.finalize(
+            bytes(controller.active),
+            controller.revision,
+            pause_confirmation=pause_confirmation,
+        )
+        assert any(
+            message.get("event_type") == "VOICE_CLARIFICATION_NEEDED"
+            for message in sent
+        )
+        assert not store.turns(session)
+        assert not store.rows("SELECT * FROM outbox")
+    finally:
+        await controller.close()
+        store.db.close()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("resume_early", [False, True])
+async def test_held_turn_asks_once_after_long_pause_without_committing(
+    tmp_path, resume_early
+):
+    class Incomplete(VoiceFixture):
+        async def understand(self, *args, **kwargs):
+            out = await super().understand(*args)
+            out["semantic"].update(
+                speech_act="incomplete",
+                objectives=[],
+                understanding_status="PROVISIONAL",
+            )
+            return out
+
+    class Speaker:
+        def __init__(self):
+            self.lines = []
+            self.interruptions = 0
+            self.last_ack = -7.0
+
+        async def interrupt(self):
+            self.interruptions += 1
+
+        def offer(self, turn, state, valid, *, ack_allowed, text):
+            assert not turn and not ack_allowed and valid()
+            self.lines.append(text)
+
+    store = Store(str(tmp_path / "clarify.sqlite"))
+    gateway = Incomplete()
+    speaker = Speaker()
+    messages = []
+
+    async def send(message):
+        messages.append(message)
+
+    session = store.session()["id"]
+    controller = VoiceController(
+        Engine(store, gateway),
+        gateway,
+        session,
+        Settings(),
+        "vad",
+        "turn",
+        "gemma",
+        send,
+        speaker=speaker,
+    )
+    try:
+        voiced = b"\x01\x00" * 8000
+        quiet = bytes(16000)
+        await controller.apply_vad_window(
+            voiced, [{"start": 0, "end": 0.5}], "fixture", 1
+        )
+        for _ in range(4):
+            await controller.apply_vad_window(quiet, [], "fixture", 1)
+            if controller.pending:
+                await controller.pending
+        assert not speaker.lines
+        if resume_early:
+            await controller.apply_vad_window(
+                voiced, [{"start": 0, "end": 0.5}], "fixture", 1
+            )
+            assert controller.clarification_candidate_revision is None
+            assert not speaker.lines
+            return
+        for _ in range(40):
+            await controller.apply_vad_window(quiet, [], "fixture", 1)
+            if controller.pending:
+                await controller.pending
+        prompts = [
+            m
+            for m in messages
+            if m.get("event_type") == "VOICE_CLARIFICATION_NEEDED"
+            and m.get("reason") == "prolonged_pause"
+        ]
+        assert len(prompts) == 1 and speaker.lines == [prompts[0]["text"]]
+        assert not controller.active
+        old_draft = controller.voice_state["draft_turn_id"]
+        await controller.apply_vad_window(
+            voiced, [{"start": 0, "end": 0.5}], "fixture", 1
+        )
+        assert controller.voice_state["draft_turn_id"] != old_draft
+        assert not store.turns(session)
+        assert not store.rows("SELECT * FROM outbox")
+    finally:
+        await controller.close()
+        store.db.close()
+
+
+@pytest.mark.asyncio
+async def test_real_progress_waits_for_quiet_and_prefers_lookup_result(tmp_path):
+    class Speaker:
+        last_ack = -7.0
+
+        def __init__(self):
+            self.lines = []
+
+        async def interrupt(self):
+            pass
+
+        def offer(self, turn, state, valid, *, ack_allowed, text, kind, progress_kind):
+            assert valid() and not ack_allowed and kind == "progress"
+            self.lines.append((progress_kind, text))
+
+    store = Store(str(tmp_path / "progress.sqlite"))
+    gateway = VoiceFixture()
+    speaker = Speaker()
+
+    async def send(message):
+        pass
+
+    session = store.session()["id"]
+    controller = VoiceController(
+        Engine(store, gateway),
+        gateway,
+        session,
+        Settings(minimum_pause_seconds=5),
+        "vad",
+        "turn",
+        "gemma",
+        send,
+        speaker=speaker,
+    )
+    try:
+        speech = [{"start": 0.0, "end": 0.5}]
+        await controller.apply_vad_window(bytes(16000), speech, "fixture", 1)
+        revision = controller.revision
+        controller.note_progress(
+            "lookup-a", revision, "started", "I’m checking a source."
+        )
+        controller.note_progress(
+            "lookup-a", revision, "result", "I found a possible match."
+        )
+        controller.note_progress(
+            "lookup-b", revision, "started", "I’m checking another source."
+        )
+        assert speaker.lines == []
+        await controller.apply_vad_window(bytes(16000), [], "fixture", 1)
+        assert speaker.lines == []
+        await controller.apply_vad_window(bytes(16000), [], "fixture", 1)
+        await controller.apply_vad_window(bytes(16000), [], "fixture", 1)
+        assert speaker.lines == [("result", "I found a possible match.")]
+        await controller.apply_vad_window(bytes(16000), speech, "fixture", 1)
+        controller.note_progress("lookup-stale", revision, "completed", "Stale.")
+        await controller.apply_vad_window(bytes(16000), [], "fixture", 1)
+        await controller.apply_vad_window(bytes(16000), [], "fixture", 1)
+        assert speaker.lines == [("result", "I found a possible match.")]
+        assert not store.turns(session)
+    finally:
+        await controller.close()
         store.db.close()

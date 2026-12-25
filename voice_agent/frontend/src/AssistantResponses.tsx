@@ -57,9 +57,8 @@ export function AssistantResponses({ session }: { session: string }) {
       }
     >
       <p className="caption">
-        Continuous audio input with text response. Final generated text is
-        displayed when returned; native token streaming and assistant speech are
-        unavailable.
+        Responses appear when ready. Voice calls can read them aloud when Speak
+        replies is enabled and synthesis is available.
       </p>
       <ErrorBox error={responses.error || error} />
       <div className="turns">

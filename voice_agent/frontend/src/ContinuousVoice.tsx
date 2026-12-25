@@ -1,3 +1,4 @@
+import { AssistantPlayback } from "./AssistantPlayback";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Mic, Radio, Square } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -6,6 +7,8 @@ import { Capture } from "./audio";
 import { useStudio } from "./store";
 
 type Connection = {
+  measuredPlayback?: string;
+  playback?: AssistantPlayback;
   socket?: WebSocket;
   capture?: Capture;
   sequence: number;
@@ -19,11 +22,19 @@ export function ContinuousVoice({
   onActiveChange,
   profile,
   blockedReason,
+  archiveCall = false,
+  retainAudio = false,
+  progressiveReplies = true,
+  onCallStarted,
 }: {
   understandingId: string;
   onActiveChange?: (active: boolean) => void;
   profile?: { vad: string; turn: string };
   blockedReason?: string;
+  archiveCall?: boolean;
+  retainAudio?: boolean;
+  progressiveReplies?: boolean;
+  onCallStarted?: (id: string) => void;
 }) {
   const models = useQuery({
     queryKey: ["/models"],
@@ -37,6 +48,12 @@ export function ContinuousVoice({
   const [status, setStatus] = useState("idle");
   const [level, setLevel] = useState(0);
   const [seconds, setSeconds] = useState(0);
+  const [speakReplies, setSpeakReplies] = useState(true);
+  const [speakerMuted, setSpeakerMuted] = useState(false);
+  const [speakerNotice, setSpeakerNotice] = useState("");
+  const [effectiveProgressive, setEffectiveProgressive] = useState<
+    boolean | null
+  >(null);
   const [muted, setMuted] = useState(false);
   const [simulation, setSimulation] = useState(false);
   const [error, setError] = useState("");
@@ -48,6 +65,7 @@ export function ContinuousVoice({
   const active = !["idle", "failed"].includes(status);
 
   function release(connection: Connection) {
+    connection.playback?.close();
     if (connection.socket) {
       connection.socket.onopen = null;
       connection.socket.onmessage = null;
@@ -58,11 +76,30 @@ export function ContinuousVoice({
     connection.capture?.discard();
     void connection.capture?.close();
   }
+  function refreshCall() {
+    if (archiveCall) {
+      void query.invalidateQueries({ queryKey: ["/calls"] });
+      void query.invalidateQueries({ queryKey: ["call-detail"] });
+    }
+  }
   function stop(finalStatus = "idle", message = "") {
     const connection = current.current;
     current.current = null;
-    if (connection) release(connection);
+    if (connection) {
+      if (
+        archiveCall &&
+        finalStatus === "idle" &&
+        !message &&
+        connection.socket?.readyState === WebSocket.OPEN
+      ) {
+        connection.playback?.stop();
+        connection.socket.send(JSON.stringify({ type: "end" }));
+      }
+      release(connection);
+      refreshCall();
+    }
     setStatus(finalStatus);
+    setEffectiveProgressive(null);
     setError(message);
     setClarification("");
     setLevel(0);
@@ -102,11 +139,36 @@ export function ContinuousVoice({
     if (current.current) return;
     const connection: Connection = {
       sequence: 0,
-      session: selectedSession,
+      session: archiveCall ? "" : selectedSession,
       model: understandingId,
       ready: false,
     };
     current.current = connection;
+    setSpeakerNotice("");
+    setSpeakerMuted(false);
+    if (archiveCall && speakReplies) {
+      try {
+        connection.playback = new AssistantPlayback((measurement) => {
+          if (connection.socket?.readyState === WebSocket.OPEN)
+            connection.socket.send(
+              JSON.stringify({
+                type: "assistant_playback_progress",
+                ...measurement,
+              }),
+            );
+        });
+        void connection.playback.warm().catch(() => {
+          if (current.current === connection)
+            setSpeakerNotice(
+              "Audio playback couldn’t start. Replies will still appear as text.",
+            );
+        });
+      } catch {
+        setSpeakerNotice(
+          "Audio playback is unavailable. Replies will still appear as text.",
+        );
+      }
+    }
     setError("");
     setSeconds(0);
     setLatest(null);
@@ -135,6 +197,14 @@ export function ContinuousVoice({
               vad_id: selectedVad,
               turn_id: selectedTurn,
               understanding_id: connection.model,
+              progressive_replies: progressiveReplies,
+              ...(archiveCall
+                ? {
+                    archive_call: true,
+                    speak_replies: speakReplies && !!connection.playback,
+                  }
+                : {}),
+              ...(retainAudio ? { retain_call: true } : {}),
             }),
           );
       };
@@ -145,6 +215,15 @@ export function ContinuousVoice({
           if (message.type === "ready") {
             if (connection.ready) return;
             connection.ready = true;
+            setEffectiveProgressive(
+              typeof message.progressive_replies === "boolean"
+                ? message.progressive_replies
+                : null,
+            );
+            if (archiveCall) {
+              onCallStarted?.(connection.session);
+              refreshCall();
+            }
             const capture = new Capture();
             connection.capture = capture;
             capture.onFrame = (frame) => {
@@ -183,6 +262,44 @@ export function ContinuousVoice({
               return;
             }
             setStatus("listening");
+          } else if (message.type === "assistant_audio") {
+            try {
+              const scheduleDelay = connection.playback?.push(
+                message.playback_id,
+                message.sample_rate,
+                message.data,
+              );
+              if (
+                typeof scheduleDelay === "number" &&
+                connection.measuredPlayback !== message.playback_id &&
+                socket.readyState === WebSocket.OPEN
+              ) {
+                connection.measuredPlayback = message.playback_id;
+                socket.send(
+                  JSON.stringify({
+                    type: "assistant_playback_timing",
+                    playback_id: message.playback_id,
+                    schedule_delay_ms: scheduleDelay,
+                  }),
+                );
+              }
+            } catch {
+              connection.playback?.stop();
+              setSpeakerNotice(
+                "Audio playback failed. The reply is still available as text.",
+              );
+            }
+          } else if (message.type === "assistant_audio_stop") {
+            connection.playback?.stop(message.playback_id);
+          } else if (message.type === "assistant_audio_done") {
+            connection.playback?.done(message.playback_id);
+          } else if (message.type === "assistant_audio_unavailable") {
+            connection.playback?.stop();
+            setSpeakerNotice(
+              typeof message.message === "string"
+                ? message.message
+                : "Assistant speech is unavailable. Replies will still appear as text.",
+            );
           } else if (message.type === "voice_status") {
             setLatest(message);
             if (
@@ -199,12 +316,21 @@ export function ContinuousVoice({
               setStatus("clarification needed");
               setClarification(message.text);
             }
+            if (message.event_type === "VOICE_FINAL_TIMEOUT") {
+              setStatus("listening");
+              setError(
+                message.message ||
+                  "I couldn’t finish that turn. Please try again.",
+              );
+            }
             if (message.event_type === "TURN_CHECK_UNAVAILABLE")
               setStatus("waiting for a longer pause");
             if (message.event_type === "TURN_ABORTED") {
               setStatus("waiting for a pause");
               setError(
-                "That turn was too long. Nothing was saved. Pause, then try a shorter turn.",
+                archiveCall
+                  ? "That turn was too long and was not submitted. Pause, then try a shorter turn."
+                  : "That turn was too long. Nothing was saved. Pause, then try a shorter turn.",
               );
             }
             if (message.event_type === "LISTENING_REARMED")
@@ -250,7 +376,11 @@ export function ContinuousVoice({
         if (current.current === connection)
           stop(
             "failed",
-            "Voice connection closed. Incomplete audio was discarded.",
+            archiveCall
+              ? retainAudio
+                ? "The connection closed. Check Call history for audio captured before the disconnect."
+                : "The connection closed. Microphone audio was discarded; recorded text and processing events remain in Call history."
+              : "Voice connection closed. Incomplete audio was discarded.",
           );
       };
     } catch (failure) {
@@ -268,14 +398,33 @@ export function ContinuousVoice({
       <header>
         <h2>{profile ? "Talk to the agent" : "Continuous perception call"}</h2>
         <span className="badge">
-          Automatic VAD + acoustic turn completion · No assistant speech
+          {archiveCall
+            ? speakReplies
+              ? "Voice and text replies"
+              : "Voice in · Text out"
+            : "Automatic VAD + acoustic turn completion · No assistant speech"}
         </span>
       </header>
       <div className="continuous-body">
         <p>
-          {profile
-            ? "Click Start talking, allow microphone access, and speak naturally. Pause when you finish; the agent responds in text below."
-            : "Real microphone input stays connected across turns. Speech resumption invalidates uncommitted work. Model scores are not calibrated probabilities."}
+          {archiveCall
+            ? retainAudio
+              ? "Start a call and speak naturally. Your microphone input is saved on this Mac. Replies always appear as text and can also play aloud."
+              : "Start a call and speak naturally. Replies and processing history are saved; microphone audio is discarded."
+            : profile
+              ? "Click Start talking, allow microphone access, and speak naturally. Pause when you finish; the agent responds in text below."
+              : "Real microphone input stays connected across turns. Speech resumption invalidates uncommitted work. Model scores are not calibrated probabilities."}
+        </p>
+        <p className="caption" aria-label="Progressive processing status">
+          {active && current.current?.ready
+            ? effectiveProgressive === null
+              ? "The server has not reported the progressive reply setting."
+              : effectiveProgressive
+                ? "Progressive replies enabled for this call. Chunk understanding and response proposals are recorded in the turn inspector."
+                : "Progressive replies disabled for this call. The agent waits for a complete turn."
+            : progressiveReplies
+              ? "Progressive replies requested: prepare responses from speech chunks, independently of audio recording."
+              : "Progressive replies off: wait for a complete turn before preparing a response."}
         </p>
         {!profile && (
           <div className="toolbar">
@@ -354,15 +503,47 @@ export function ContinuousVoice({
             {muted ? "Unmute call" : "Mute call"}
           </button>
         </div>
+        {archiveCall && (
+          <div className="row">
+            <label>
+              <input
+                type="checkbox"
+                checked={speakReplies}
+                disabled={active}
+                onChange={(event) => setSpeakReplies(event.target.checked)}
+              />
+              Speak replies
+            </label>
+            {active && speakReplies && (
+              <button
+                aria-pressed={speakerMuted}
+                onClick={() => {
+                  const next = !speakerMuted;
+                  current.current?.playback?.setMuted(next);
+                  setSpeakerMuted(next);
+                }}
+              >
+                {speakerMuted ? "Unmute assistant" : "Mute assistant"}
+              </button>
+            )}
+          </div>
+        )}
+        {speakerNotice && (
+          <p className="caption" role="status">
+            {speakerNotice}
+          </p>
+        )}
         {blockedReason && !active && (
           <p id="voice-start-help" className="notice padded">
             {blockedReason}
           </p>
         )}
-        <p className="caption">
-          Session: {callSession || selectedSession || "Created on start"} ·
-          Incomplete audio is discarded on disconnect · 30s turn maximum
-        </p>
+        {!archiveCall && (
+          <p className="caption">
+            Session: {callSession || selectedSession || "Created on start"} ·
+            Incomplete audio is discarded on disconnect · 30s turn maximum
+          </p>
+        )}
         {clarification && (
           <p className="notice padded" role="status">
             {clarification}
@@ -373,32 +554,34 @@ export function ContinuousVoice({
             {error}
           </div>
         )}
-        <details className="call-diagnostics">
-          <summary>Call diagnostics and interruption test</summary>{" "}
-          <button
-            disabled={!controlsReady}
-            aria-pressed={simulation}
-            onClick={() => {
-              const socket = current.current?.socket;
-              if (socket?.readyState !== WebSocket.OPEN) return;
-              setSimulation(!simulation);
-              socket.send(
-                JSON.stringify({
-                  type: "simulated_playback",
-                  active: !simulation,
-                }),
-              );
-            }}
-          >
-            {simulation ? "Disable" : "Enable"} simulated playback
-          </button>
-          {latest && (
-            <details className="json">
-              <summary>Latest observed voice event</summary>
-              <pre>{JSON.stringify(latest, null, 2)}</pre>
-            </details>
-          )}
-        </details>
+        {!archiveCall && (
+          <details className="call-diagnostics">
+            <summary>Call diagnostics and interruption test</summary>{" "}
+            <button
+              disabled={!controlsReady}
+              aria-pressed={simulation}
+              onClick={() => {
+                const socket = current.current?.socket;
+                if (socket?.readyState !== WebSocket.OPEN) return;
+                setSimulation(!simulation);
+                socket.send(
+                  JSON.stringify({
+                    type: "simulated_playback",
+                    active: !simulation,
+                  }),
+                );
+              }}
+            >
+              {simulation ? "Disable" : "Enable"} simulated playback
+            </button>
+            {latest && (
+              <details className="json">
+                <summary>Latest observed voice event</summary>
+                <pre>{JSON.stringify(latest, null, 2)}</pre>
+              </details>
+            )}
+          </details>
+        )}
       </div>
     </section>
   );

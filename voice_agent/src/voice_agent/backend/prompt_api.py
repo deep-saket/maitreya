@@ -1,5 +1,6 @@
 from fastapi import APIRouter, Request
 from voice_agent.contracts import (
+    LiveFinalUnderstanding,
     PauseUnderstanding,
     SemanticUnderstandingState,
     VoiceProposal,
@@ -56,6 +57,8 @@ async def test(id: str, value: PromptPreview, request: Request):
                     if id == "module1_voice_proposal"
                     else PauseUnderstanding
                     if id == "module1_pause_confirmation"
+                    else LiveFinalUnderstanding
+                    if id == "module1_live_final"
                     else SemanticUnderstandingState
                 )
                 .model_validate_json(result["content"])
