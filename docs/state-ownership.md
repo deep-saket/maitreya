@@ -18,6 +18,8 @@
 | UI selection / replay cursor | Zustand / React | UI | Volatile, doc selection in sessionStorage | No authority over semantic state |
 | Per-chunk response context / candidate | Module 3 EarlyResponsePlanner | Inspector, voice queue | Bounded text/event diagnostics; no audio or committed task | Same-session draft/revision and pinned call configuration; stale/invalid content rejected |
 | Early response task / quiet-gap queue | VoiceController | Speaker | Ephemeral | One newest proposal, two-second client deadline; cancel on new input/final priority; expiry/discard events |
+| Snapshot attempt boundary / successful delta cursor | VoiceController | Hearing snapshot scheduler | Ephemeral | Fresh speech gates attempts; only accepted snapshots advance delta; silence never retries failed input |
+| Interim playback / deferred final watcher | VoiceSpeaker | Browser playback, final response lookup | Ephemeral | Exact draft/revision; preserve interim until text publication, preempt then; resumption/close cancels; bounded provenance eviction stops forgotten buffers |
 | Confirmed early opening | VoiceSpeaker browser receipt / response context projection | Final writer and spoken continuation | Rendered-phrase metadata in events | Exact call draft/revision; never infer playback from generation or scheduling |
 | Neural runtime / caches | Foundation serving runtime | Only advertised metadata | Outside studio | Unsupported cache reuse; never serialize tensors |
 | Evaluation records | Native fixture evaluator | Evaluation UI | SQLite evaluations | Explicit fixture runs; not generalized benchmark accuracy |

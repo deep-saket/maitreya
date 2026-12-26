@@ -15,6 +15,7 @@ ACK_WAIT_SECONDS = 1.1
 ACK_COOLDOWN_SECONDS = 7.0
 REPLY_WAIT_SECONDS = 35.0
 ACK_START_DEADLINE_SECONDS = 1.6
+INTERIM_STREAM_SECONDS = 12.0
 POLL_SECONDS = 0.10
 
 PUBLISHED = {"PUBLISHED_UI", "ACKNOWLEDGED_UI", "PARTIALLY_PUBLISHED"}
@@ -63,6 +64,8 @@ class VoiceSpeaker:
         self.closed = False
         self.generation = 0
         self.task = None
+        self.reply_waiter = None
+        self.reply_waiting_for = None
         self.background = set()
         self.playback_id = None
         self.last_ack = -ACK_COOLDOWN_SECONDS
@@ -166,6 +169,10 @@ class VoiceSpeaker:
         if self.task and not self.task.done():
             self.task.cancel()
         self.task = None
+        if self.reply_waiter and not self.reply_waiter.done():
+            self.reply_waiter.cancel()
+        self.reply_waiter = None
+        self.reply_waiting_for = None
         playback_id, self.playback_id = self.playback_id, None
         return playback_id
 
@@ -209,6 +216,107 @@ class VoiceSpeaker:
     ):
         if not self.enabled or self.closed:
             return
+        if text is None and kind == "reply" and self.pending_interim(turn, voice_state):
+            identity = (
+                turn.get("session_id"),
+                turn.get("request_id"),
+                turn.get("response_epoch"),
+            )
+            if (
+                self.reply_waiter
+                and not self.reply_waiter.done()
+                and self.reply_waiting_for == identity
+            ):
+                return
+            if self.reply_waiter and not self.reply_waiter.done():
+                self.reply_waiter.cancel()
+            self.reply_waiting_for = identity
+            self.reply_waiter = self.track(
+                self.wait_for_reply(
+                    self.generation,
+                    turn,
+                    dict(voice_state),
+                    valid,
+                    ack_allowed,
+                    progress,
+                    time.monotonic(),
+                )
+            )
+            return
+        self.start_offer(
+            turn,
+            voice_state,
+            valid,
+            ack_allowed=ack_allowed,
+            text=text,
+            kind=kind,
+            progress=progress,
+            progress_kind=progress_kind,
+        )
+
+    def pending_interim(self, turn, state):
+        if not turn or not self.output_state.get("chunk_id"):
+            return False
+        old = self.output_state
+        if (
+            not old.get("session_id")
+            or old.get("session_id") != turn.get("session_id")
+            or not (old.get("call_draft_id") or old.get("draft_turn_id"))
+            or (old.get("call_draft_id") or old.get("draft_turn_id"))
+            != (
+                turn.get("call_draft_id")
+                or state.get("call_draft_id")
+                or state.get("draft_turn_id")
+            )
+            or old.get("turn_revision") is None
+            or old.get("turn_revision") != turn.get("turn_revision")
+        ):
+            return False
+        return bool(
+            (self.task and not self.task.done())
+            or self.playback_id in self.browser_deliveries
+        )
+
+    async def wait_for_reply(
+        self, generation, turn, state, valid, ack_allowed, progress, started
+    ):
+        try:
+            while self.current(generation, valid):
+                # Publication preempts a prefix immediately. Waiting for its
+                # physical completion would delay the actual answer.
+                if self.published(turn) or not self.pending_interim(turn, state):
+                    self.reply_waiter = None
+                    self.reply_waiting_for = None
+                    self.start_offer(
+                        turn,
+                        state,
+                        valid,
+                        ack_allowed=ack_allowed,
+                        progress=progress,
+                        wait_started=started,
+                    )
+                    return
+                if time.monotonic() - started >= REPLY_WAIT_SECONDS:
+                    return
+                await asyncio.sleep(POLL_SECONDS)
+        finally:
+            if self.reply_waiter is asyncio.current_task():
+                self.reply_waiter = None
+                self.reply_waiting_for = None
+
+    def start_offer(
+        self,
+        turn,
+        voice_state,
+        valid,
+        *,
+        ack_allowed=True,
+        text=None,
+        kind="reply",
+        progress=None,
+        progress_kind=None,
+        wait_started=None,
+    ):
         previous = self.reset()
         self.output_state = dict(voice_state)
         self.task = self.track(
@@ -223,6 +331,7 @@ class VoiceSpeaker:
                 kind,
                 progress,
                 progress_kind,
+                wait_started,
             )
         )
 
@@ -274,18 +383,23 @@ class VoiceSpeaker:
         self, generation, state, valid, text, kind, progress_kind=None, response_id=None
     ):
         wait_started = time.monotonic()
-        async with self.synthesis_slot:
-            slot_wait_ms = round((time.monotonic() - wait_started) * 1000, 1)
-            await self._speak(
-                generation,
-                state,
-                valid,
-                text,
-                kind,
-                progress_kind,
-                slot_wait_ms,
-                response_id,
-            )
+        interim = kind in {"progress", "acknowledgment"}
+        async with asyncio.timeout(
+            ACK_START_DEADLINE_SECONDS if interim else None
+        ) as deadline:
+            async with self.synthesis_slot:
+                slot_wait_ms = round((time.monotonic() - wait_started) * 1000, 1)
+                await self._speak(
+                    generation,
+                    state,
+                    valid,
+                    text,
+                    kind,
+                    progress_kind,
+                    slot_wait_ms,
+                    response_id,
+                    deadline if interim else None,
+                )
 
     async def _speak(
         self,
@@ -297,6 +411,7 @@ class VoiceSpeaker:
         progress_kind,
         slot_wait_ms,
         response_id,
+        first_frame_deadline=None,
     ):
         if not self.current(generation, valid):
             return
@@ -342,6 +457,11 @@ class VoiceSpeaker:
                     if not self.current(generation, valid):
                         return
                     if first:
+                        if first_frame_deadline:
+                            first_frame_deadline.reschedule(
+                                asyncio.get_running_loop().time()
+                                + INTERIM_STREAM_SECONDS
+                            )
                         self.playback_id = playback_id
                         self.browser_deliveries[playback_id] = delivery
                         if len(self.browser_deliveries) > 48:
@@ -412,19 +532,30 @@ class VoiceSpeaker:
 
     async def short_ack(self, generation, state, valid, hint=None):
         try:
-            async with asyncio.timeout(ACK_START_DEADLINE_SECONDS):
-                kind = (
-                    "progress" if hint and hint.kind != "filler" else "acknowledgment"
+            kind = "progress" if hint and hint.kind != "filler" else "acknowledgment"
+            await self.speak(
+                generation,
+                {**state, **(hint.context or {})} if hint else state,
+                valid,
+                hint.text if hint else "Sure.",
+                kind,
+                hint.kind if hint else None,
+            )
+        except Exception as error:  # noqa: BLE001 — optional update failure never affects reply
+            if self.current(generation, valid):
+                self.event(
+                    state,
+                    "VOICE_EARLY_SPEECH_DISCARDED",
+                    decision="discarded",
+                    reason="interim speech failed or exceeded its bounds",
+                    failure_kind=type(error).__name__,
                 )
-                await self.speak(
-                    generation,
-                    {**state, **(hint.context or {})} if hint else state,
-                    valid,
-                    hint.text if hint else "Sure.",
-                    kind,
-                    hint.kind if hint else None,
-                )
-        except Exception:  # noqa: BLE001 — optional update failure never affects reply
+            if self.current(generation, valid) and self.playback_id:
+                playback_id, self.playback_id = self.playback_id, None
+                with suppress(Exception):
+                    await self.send(
+                        {"type": "assistant_audio_stop", "playback_id": playback_id}
+                    )
             return
 
     async def run(
@@ -439,6 +570,7 @@ class VoiceSpeaker:
         kind="reply",
         progress=None,
         progress_kind=None,
+        wait_started=None,
     ):
         ack = None
         response_id = None
@@ -448,7 +580,7 @@ class VoiceSpeaker:
                     {"type": "assistant_audio_stop", "playback_id": previous}
                 )
             if text is None:
-                started = time.monotonic()
+                started = time.monotonic() if wait_started is None else wait_started
                 while self.current(generation, valid):
                     response = self.published(turn)
                     if response:
@@ -507,15 +639,15 @@ class VoiceSpeaker:
                     await self.send(
                         {"type": "assistant_audio_stop", "playback_id": playback_id}
                     )
-            if kind in {"progress", "acknowledgment"}:
-                async with asyncio.timeout(ACK_START_DEADLINE_SECONDS):
-                    await self.speak(
-                        generation, state, valid, text, kind, progress_kind
-                    )
-            else:
-                await self.speak(
-                    generation, state, valid, text, kind, response_id=response_id
-                )
+            await self.speak(
+                generation,
+                state,
+                valid,
+                text,
+                kind,
+                progress_kind,
+                response_id=response_id,
+            )
         except asyncio.CancelledError:
             raise
         except Exception as error:  # noqa: BLE001 — keep published text if speech fails
@@ -527,6 +659,13 @@ class VoiceSpeaker:
                             {"type": "assistant_audio_stop", "playback_id": previous}
                         )
                     if kind in {"progress", "acknowledgment"}:
+                        self.event(
+                            state,
+                            "VOICE_EARLY_SPEECH_DISCARDED",
+                            decision="discarded",
+                            reason="interim speech failed or exceeded its bounds",
+                            failure_kind=type(error).__name__,
+                        )
                         return
                     self.event(
                         state,

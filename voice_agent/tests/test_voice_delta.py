@@ -113,3 +113,54 @@ def test_delta_instruction_is_additive_to_custom_prompt():
         assert "overlap" not in reg.compose(profile)["rendered"]
     finally:
         store.db.close()
+
+
+@pytest.mark.asyncio
+async def test_failed_snapshot_is_not_resubmitted_for_silence_only(tmp_path):
+    from voice_agent.core import Engine
+
+    store = Store(str(tmp_path / "no-silence-retry.sqlite"))
+    calls = []
+
+    async def infer(*args):
+        calls.append(args[2])
+        raise ValueError("fixture failure")
+
+    engine = Engine(store, None)
+    engine.on_provisional = infer
+    controller = VoiceController(
+        engine,
+        None,
+        store.session()["id"],
+        Settings(
+            partial_understanding_enabled=True,
+            partial_understanding_min_audio_seconds=1,
+            minimum_pause_seconds=5,
+        ),
+        "vad",
+        "turn",
+        "model",
+        _ignore,
+    )
+    try:
+        for _ in range(2):
+            await controller.apply_vad_window(
+                bytes(16000), [{"start": 0, "end": 0.5}], "fixture", 1
+            )
+            await asyncio.sleep(0)
+        await controller.provisional_task
+        for _ in range(6):
+            controller.provisional_at = 0
+            await controller.apply_vad_window(bytes(16000), [], "fixture", 1)
+            await asyncio.sleep(0)
+        assert len(calls) == 1
+        assert controller.provisional_bytes == 0
+        controller.provisional_at = 0
+        await controller.apply_vad_window(
+            bytes(16000), [{"start": 0, "end": 0.5}], "fixture", 1
+        )
+        await controller.provisional_task
+        assert len(calls) == 2
+    finally:
+        await controller.close()
+        store.db.close()

@@ -1,0 +1,728 @@
+{
+  "checked_at": "2026-12-27T04:43:16.537248+05:30",
+  "kind": "Real DGX diagnostic after playback handoff/first-frame deadline fixes; not passing full acceptance",
+  "scope": "Includes compatible chunk retention, response eligibility and schema repair. Precedes the silence-only snapshot retry and bounded provenance overflow follow-ups; those have deterministic coverage only.",
+  "roles": {
+    "vad_id": "6d542ecb-56cb-46ff-a3ce-aed02ce23f25",
+    "turn_id": "ceb4a658-1815-413e-9b4a-4a83f61bd847",
+    "understanding_id": "671cc553-8091-474f-9246-e777a3558db6"
+  },
+  "input_tts_deployment_id": "523ecd52-6c77-4568-82b0-f5ccdb463bbf",
+  "outcome": "Useful early prefixes, actual browser interruption and exact confirmed-prefix continuation occurred. Two early calls exceeded their deadline; acoustic checks timed out; correction retained the earlier topic. The latency and semantic quality gates remain open.",
+  "cases": [
+    {
+      "name": "lora",
+      "termination": "committed_reply_browser_completed",
+      "input_duration_ms": 2080,
+      "has_audio": false,
+      "committed_turn_count": 1,
+      "interrupt_injected": false,
+      "browser_receipts": [
+        {
+          "playback_id": "abf71743-9bdc-41ed-a5ab-f5705e7481a9",
+          "played_ms": 9680,
+          "queued_ms": 0,
+          "status": "completed",
+          "kind": "reply",
+          "at_ms": 29502.2
+        }
+      ],
+      "errors": [],
+      "page_errors": [],
+      "responses": [
+        {
+          "text": "Low-rank adaptation is a technique used to adapt a pre-trained model to a new task with less data. It tries to find a low-dimensional subspace that captures the essential information for the new task.",
+          "delivery_status": "PUBLISHED_UI"
+        }
+      ],
+      "steps": [
+        {
+          "kind": "VOICE_RESPONSE_CONTEXT",
+          "at_ms": 2831,
+          "state": {
+            "turn_revision": 1,
+            "chunk_id": "58862e12-5327-4c95-b7e3-8d805d0e4618:1:1000",
+            "meaning": {
+              "objective": "What is low-rank adaptation?",
+              "heard_fragment": "what is low-rank",
+              "chunk_id": "58862e12-5327-4c95-b7e3-8d805d0e4618:1:1000",
+              "turn_revision": 1
+            }
+          }
+        },
+        {
+          "kind": "VOICE_EARLY_SPEECH_DECISION",
+          "at_ms": 4833,
+          "state": {
+            "reason": "early response exceeded its two-second deadline",
+            "turn_revision": 1,
+            "chunk_id": "58862e12-5327-4c95-b7e3-8d805d0e4618:1:1000",
+            "decision": "rejected"
+          }
+        },
+        {
+          "kind": "TURN_CHECK_UNAVAILABLE",
+          "at_ms": 6382,
+          "state": {
+            "reason": "Waiting for a longer pause to check the same turn.",
+            "turn_revision": 1,
+            "failure_kind": "TimeoutError"
+          }
+        },
+        {
+          "kind": "VOICE_EARLY_SPEECH_DISCARDED",
+          "at_ms": 14199,
+          "state": {
+            "reason": "interim speech failed or exceeded its bounds",
+            "turn_revision": 1,
+            "failure_kind": "TimeoutError",
+            "playback_id": null,
+            "decision": "discarded"
+          }
+        },
+        {
+          "kind": "VOICE_BROWSER_PLAYBACK_PROGRESS",
+          "at_ms": 28855,
+          "state": {
+            "turn_revision": 1,
+            "audio_kind": "reply",
+            "progress_kind": null,
+            "playback_status": "completed",
+            "fully_rendered_text": "Low-rank adaptation is a technique used to adapt a pre-trained model to a new task with less data. It tries to find a low-dimensional subspace that captures the essential information for the new task.",
+            "playback_id": "abf71743-9bdc-41ed-a5ab-f5705e7481a9"
+          }
+        }
+      ]
+    },
+    {
+      "name": "unfinished",
+      "termination": "uncommitted_clarification",
+      "input_duration_ms": 1600,
+      "has_audio": false,
+      "committed_turn_count": 0,
+      "interrupt_injected": false,
+      "browser_receipts": [
+        {
+          "playback_id": "568afabd-c903-4593-8fdc-d193367550b6",
+          "played_ms": 2560,
+          "queued_ms": 0,
+          "status": "completed",
+          "kind": "reply",
+          "at_ms": 18163
+        }
+      ],
+      "errors": [],
+      "page_errors": [],
+      "responses": [],
+      "steps": [
+        {
+          "kind": "VOICE_RESPONSE_CONTEXT",
+          "at_ms": 2537,
+          "state": {
+            "turn_revision": 1,
+            "chunk_id": "9519413b-b88d-4472-b95f-3bbe2eb05a9f:1:1000",
+            "meaning": {
+              "objective": null,
+              "heard_fragment": "can you compare",
+              "chunk_id": "9519413b-b88d-4472-b95f-3bbe2eb05a9f:1:1000",
+              "turn_revision": 1
+            }
+          }
+        },
+        {
+          "kind": "VOICE_EARLY_SPEECH_DECISION",
+          "at_ms": 4541,
+          "state": {
+            "reason": "early response exceeded its two-second deadline",
+            "turn_revision": 1,
+            "chunk_id": "9519413b-b88d-4472-b95f-3bbe2eb05a9f:1:1000",
+            "decision": "rejected"
+          }
+        },
+        {
+          "kind": "TURN_CHECK_UNAVAILABLE",
+          "at_ms": 5658,
+          "state": {
+            "reason": "Waiting for a longer pause to check the same turn.",
+            "turn_revision": 1,
+            "failure_kind": "TimeoutError"
+          }
+        },
+        {
+          "kind": "VOICE_CLARIFICATION_NEEDED",
+          "at_ms": 13491,
+          "state": {
+            "reason": "prolonged_pause",
+            "text": "I caught part of that. What would you like me to help with?",
+            "turn_revision": 1
+          }
+        },
+        {
+          "kind": "VOICE_BROWSER_PLAYBACK_PROGRESS",
+          "at_ms": 17566,
+          "state": {
+            "audio_kind": "reply",
+            "progress_kind": null,
+            "playback_status": "completed",
+            "fully_rendered_text": "I caught part of that. What would you like me to help with?",
+            "playback_id": "568afabd-c903-4593-8fdc-d193367550b6"
+          }
+        }
+      ]
+    },
+    {
+      "name": "interruption",
+      "termination": "committed_reply_browser_completed",
+      "input_duration_ms": 2560,
+      "has_audio": false,
+      "committed_turn_count": 1,
+      "interrupt_injected": true,
+      "browser_receipts": [
+        {
+          "playback_id": "19456efe-ccbf-4cb1-a80a-8ddae4a29f03",
+          "played_ms": 798,
+          "queued_ms": 1,
+          "status": "interrupted",
+          "kind": "progress",
+          "at_ms": 10303.1
+        },
+        {
+          "playback_id": "98d8f994-9cac-446b-adea-e778a5c8a8f1",
+          "played_ms": 3440,
+          "queued_ms": 0,
+          "status": "completed",
+          "kind": "progress",
+          "at_ms": 17394.3
+        },
+        {
+          "playback_id": "c8bf3a44-31bf-47a1-b586-2fe13ec76c55",
+          "played_ms": 8800,
+          "queued_ms": 0,
+          "status": "completed",
+          "kind": "reply",
+          "at_ms": 29111.6
+        }
+      ],
+      "errors": [],
+      "page_errors": [],
+      "responses": [
+        {
+          "text": "Low-Rank Adaptation is a parameter-efficient fine-tuning technique. It works by learning a low-rank decomposition of the weight updates. Quantization means reducing the precision of numbers, often to save memory or speed up computation.",
+          "delivery_status": "PUBLISHED_UI"
+        }
+      ],
+      "steps": [
+        {
+          "kind": "VOICE_RESPONSE_CONTEXT",
+          "at_ms": 2252,
+          "state": {
+            "turn_revision": 1,
+            "chunk_id": "21be92bc-56a0-490c-895d-2a7425610f58:1:1000",
+            "meaning": {
+              "objective": null,
+              "heard_fragment": null,
+              "chunk_id": "21be92bc-56a0-490c-895d-2a7425610f58:1:1000",
+              "turn_revision": 1
+            }
+          }
+        },
+        {
+          "kind": "VOICE_EARLY_SPEECH_DECISION",
+          "at_ms": 2253,
+          "state": {
+            "reason": "no usable chunk meaning yet",
+            "turn_revision": 1,
+            "chunk_id": "21be92bc-56a0-490c-895d-2a7425610f58:1:1000",
+            "decision": "none"
+          }
+        },
+        {
+          "kind": "VOICE_RESPONSE_CONTEXT",
+          "at_ms": 4685,
+          "state": {
+            "turn_revision": 1,
+            "chunk_id": "21be92bc-56a0-490c-895d-2a7425610f58:1:3000",
+            "meaning": {
+              "objective": "What is low-rank adaptation?",
+              "heard_fragment": "tell me what low-rank adaptation is",
+              "chunk_id": "21be92bc-56a0-490c-895d-2a7425610f58:1:3000",
+              "turn_revision": 1
+            }
+          }
+        },
+        {
+          "kind": "VOICE_EARLY_SPEECH_PROPOSED",
+          "at_ms": 5862,
+          "state": {
+            "turn_revision": 1,
+            "chunk_id": "21be92bc-56a0-490c-895d-2a7425610f58:1:3000",
+            "speech_candidate": {
+              "kind": "answer_prefix",
+              "text": "Low-Rank Adaptation is a parameter-efficient fine-tuning technique.",
+              "basis": "model_knowledge",
+              "source_task_ids": []
+            },
+            "model": {
+              "deployment_id": "671cc553-8091-474f-9246-e777a3558db6",
+              "model_identifier": "google/gemma-4-E2B-it",
+              "latency_ms": 987
+            },
+            "prompt": {
+              "prompt_id": "early_voice_response",
+              "version": 1
+            }
+          }
+        },
+        {
+          "kind": "VOICE_EARLY_SPEECH_DECISION",
+          "at_ms": 5869,
+          "state": {
+            "reason": "current response candidate passed its provenance checks",
+            "turn_revision": 1,
+            "chunk_id": "21be92bc-56a0-490c-895d-2a7425610f58:1:3000",
+            "decision": "accepted"
+          }
+        },
+        {
+          "kind": "VOICE_BROWSER_PLAYBACK_PROGRESS",
+          "at_ms": 7091,
+          "state": {
+            "turn_revision": 1,
+            "audio_kind": "progress",
+            "progress_kind": "answer_prefix",
+            "playback_status": "interrupted",
+            "fully_rendered_text": "",
+            "chunk_id": "21be92bc-56a0-490c-895d-2a7425610f58:1:3000",
+            "playback_id": "19456efe-ccbf-4cb1-a80a-8ddae4a29f03"
+          }
+        },
+        {
+          "kind": "VOICE_RESPONSE_CONTEXT",
+          "at_ms": 9248,
+          "state": {
+            "turn_revision": 2,
+            "chunk_id": "21be92bc-56a0-490c-895d-2a7425610f58:2:6500",
+            "meaning": {
+              "objective": "What is low-rank adaptation?",
+              "heard_fragment": "tell me what low-rank adaptation is",
+              "chunk_id": "21be92bc-56a0-490c-895d-2a7425610f58:2:6500",
+              "turn_revision": 2
+            }
+          }
+        },
+        {
+          "kind": "VOICE_EARLY_SPEECH_PROPOSED",
+          "at_ms": 10448,
+          "state": {
+            "turn_revision": 2,
+            "chunk_id": "21be92bc-56a0-490c-895d-2a7425610f58:2:6500",
+            "speech_candidate": {
+              "kind": "answer_prefix",
+              "text": "Low-Rank Adaptation is a parameter-efficient fine-tuning technique.",
+              "basis": "model_knowledge",
+              "source_task_ids": []
+            },
+            "model": {
+              "deployment_id": "671cc553-8091-474f-9246-e777a3558db6",
+              "model_identifier": "google/gemma-4-E2B-it",
+              "latency_ms": 982
+            },
+            "prompt": {
+              "prompt_id": "early_voice_response",
+              "version": 1
+            }
+          }
+        },
+        {
+          "kind": "VOICE_EARLY_SPEECH_DECISION",
+          "at_ms": 10454,
+          "state": {
+            "reason": "current response candidate passed its provenance checks",
+            "turn_revision": 2,
+            "chunk_id": "21be92bc-56a0-490c-895d-2a7425610f58:2:6500",
+            "decision": "accepted"
+          }
+        },
+        {
+          "kind": "TURN_CHECK_UNAVAILABLE",
+          "at_ms": 12507,
+          "state": {
+            "reason": "Waiting for a longer pause to check the same turn.",
+            "turn_revision": 2,
+            "failure_kind": "TimeoutError"
+          }
+        },
+        {
+          "kind": "VOICE_BROWSER_PLAYBACK_PROGRESS",
+          "at_ms": 14178,
+          "state": {
+            "turn_revision": 2,
+            "audio_kind": "progress",
+            "progress_kind": "answer_prefix",
+            "playback_status": "completed",
+            "fully_rendered_text": "Low-Rank Adaptation is a parameter-efficient fine-tuning technique.",
+            "chunk_id": "21be92bc-56a0-490c-895d-2a7425610f58:2:6500",
+            "playback_id": "98d8f994-9cac-446b-adea-e778a5c8a8f1"
+          }
+        },
+        {
+          "kind": "VOICE_REPLY_CONTINUATION",
+          "at_ms": 16673,
+          "state": {
+            "text": "It works by learning a low-rank decomposition of the weight updates. Quantization means reducing the precision of numbers, often to save memory or speed up computation.",
+            "turn_revision": 2,
+            "playback_id": null,
+            "confirmed_prefix": "Low-Rank Adaptation is a parameter-efficient fine-tuning technique."
+          }
+        },
+        {
+          "kind": "VOICE_BROWSER_PLAYBACK_PROGRESS",
+          "at_ms": 25895,
+          "state": {
+            "turn_revision": 2,
+            "audio_kind": "reply",
+            "progress_kind": null,
+            "playback_status": "completed",
+            "fully_rendered_text": "Low-Rank Adaptation is a parameter-efficient fine-tuning technique. It works by learning a low-rank decomposition of the weight updates. Quantization means reducing the precision of numbers, often to save memory or speed up computation.",
+            "playback_id": "c8bf3a44-31bf-47a1-b586-2fe13ec76c55"
+          }
+        }
+      ]
+    }
+  ],
+  "timing": {
+    "baseline": "first observed PAUSE_CANDIDATE within the same call, turn and revision",
+    "observations": [
+      {
+        "call_id": "04bd07d3-bc85-4d11-8eab-845dd168339b",
+        "turn_number": 1,
+        "turn_revision": 1,
+        "committed": true,
+        "baseline_at_ms": 3375.0,
+        "failures": [
+          {
+            "kind": "TURN_CHECK_UNAVAILABLE",
+            "at_ms": 6382.0,
+            "reason": "Waiting for a longer pause to check the same turn.",
+            "failure_kind": "TimeoutError"
+          }
+        ],
+        "metrics": {
+          "first_acknowledgment_pcm": {
+            "status": "missing_event",
+            "latency_ms": null,
+            "correlation": "same_turn_revision"
+          },
+          "first_useful_prefix_pcm": {
+            "status": "missing_event",
+            "latency_ms": null,
+            "correlation": "same_turn_revision"
+          },
+          "first_final_reply_pcm": {
+            "status": "available",
+            "latency_ms": 15748.0,
+            "correlation": "same_turn_revision"
+          },
+          "final_server_stream_done": {
+            "status": "available",
+            "latency_ms": 21023.0,
+            "correlation": "same_playback_id"
+          },
+          "browser_final_completion_report": {
+            "status": "available",
+            "latency_ms": 25480.0,
+            "correlation": "same_playback_id"
+          }
+        }
+      },
+      {
+        "call_id": "04bd07d3-bc85-4d11-8eab-845dd168339b",
+        "turn_number": 1,
+        "turn_revision": null,
+        "committed": false,
+        "baseline_at_ms": null,
+        "failures": [],
+        "metrics": {
+          "first_acknowledgment_pcm": {
+            "status": "missing_event",
+            "latency_ms": null,
+            "correlation": "same_turn_revision"
+          },
+          "first_useful_prefix_pcm": {
+            "status": "missing_event",
+            "latency_ms": null,
+            "correlation": "same_turn_revision"
+          },
+          "first_final_reply_pcm": {
+            "status": "not_committed",
+            "latency_ms": null,
+            "correlation": "same_turn_revision"
+          },
+          "final_server_stream_done": {
+            "status": "not_committed",
+            "latency_ms": null,
+            "correlation": "same_turn_revision_without_playback_id"
+          },
+          "browser_final_completion_report": {
+            "status": "not_committed",
+            "latency_ms": null,
+            "correlation": "same_turn_revision_without_playback_id"
+          }
+        }
+      },
+      {
+        "call_id": "ff368e90-ec97-4632-aadf-33efde56f3b3",
+        "turn_number": 1,
+        "turn_revision": 1,
+        "committed": false,
+        "baseline_at_ms": 2655.0,
+        "failures": [
+          {
+            "kind": "TURN_CHECK_UNAVAILABLE",
+            "at_ms": 5658.0,
+            "reason": "Waiting for a longer pause to check the same turn.",
+            "failure_kind": "TimeoutError"
+          }
+        ],
+        "metrics": {
+          "first_acknowledgment_pcm": {
+            "status": "missing_event",
+            "latency_ms": null,
+            "correlation": "same_turn_revision"
+          },
+          "first_useful_prefix_pcm": {
+            "status": "missing_event",
+            "latency_ms": null,
+            "correlation": "same_turn_revision"
+          },
+          "first_final_reply_pcm": {
+            "status": "not_committed",
+            "latency_ms": null,
+            "correlation": "same_turn_revision"
+          },
+          "final_server_stream_done": {
+            "status": "not_committed",
+            "latency_ms": null,
+            "correlation": "same_turn_revision_without_playback_id"
+          },
+          "browser_final_completion_report": {
+            "status": "not_committed",
+            "latency_ms": null,
+            "correlation": "same_turn_revision_without_playback_id"
+          }
+        }
+      },
+      {
+        "call_id": "ff368e90-ec97-4632-aadf-33efde56f3b3",
+        "turn_number": 1,
+        "turn_revision": null,
+        "committed": false,
+        "baseline_at_ms": null,
+        "failures": [],
+        "metrics": {
+          "first_acknowledgment_pcm": {
+            "status": "missing_event",
+            "latency_ms": null,
+            "correlation": "same_turn_revision"
+          },
+          "first_useful_prefix_pcm": {
+            "status": "missing_event",
+            "latency_ms": null,
+            "correlation": "same_turn_revision"
+          },
+          "first_final_reply_pcm": {
+            "status": "not_committed",
+            "latency_ms": null,
+            "correlation": "same_turn_revision"
+          },
+          "final_server_stream_done": {
+            "status": "not_committed",
+            "latency_ms": null,
+            "correlation": "same_playback_id"
+          },
+          "browser_final_completion_report": {
+            "status": "not_committed",
+            "latency_ms": null,
+            "correlation": "same_playback_id"
+          }
+        }
+      },
+      {
+        "call_id": "5cdc50a0-55fd-4925-ad57-7c86c5da267b",
+        "turn_number": 1,
+        "turn_revision": 1,
+        "committed": false,
+        "baseline_at_ms": 3067.0,
+        "failures": [],
+        "metrics": {
+          "first_acknowledgment_pcm": {
+            "status": "missing_event",
+            "latency_ms": null,
+            "correlation": "same_turn_revision"
+          },
+          "first_useful_prefix_pcm": {
+            "status": "available",
+            "latency_ms": 3175.0,
+            "correlation": "same_turn_revision"
+          },
+          "first_final_reply_pcm": {
+            "status": "not_committed",
+            "latency_ms": null,
+            "correlation": "same_turn_revision"
+          },
+          "final_server_stream_done": {
+            "status": "not_committed",
+            "latency_ms": null,
+            "correlation": "same_turn_revision_without_playback_id"
+          },
+          "browser_final_completion_report": {
+            "status": "not_committed",
+            "latency_ms": null,
+            "correlation": "same_turn_revision_without_playback_id"
+          }
+        }
+      },
+      {
+        "call_id": "5cdc50a0-55fd-4925-ad57-7c86c5da267b",
+        "turn_number": 1,
+        "turn_revision": 2,
+        "committed": true,
+        "baseline_at_ms": 9150.0,
+        "failures": [
+          {
+            "kind": "TURN_CHECK_UNAVAILABLE",
+            "at_ms": 12507.0,
+            "reason": "Waiting for a longer pause to check the same turn.",
+            "failure_kind": "TimeoutError"
+          }
+        ],
+        "metrics": {
+          "first_acknowledgment_pcm": {
+            "status": "missing_event",
+            "latency_ms": null,
+            "correlation": "same_turn_revision"
+          },
+          "first_useful_prefix_pcm": {
+            "status": "available",
+            "latency_ms": 1537.0,
+            "correlation": "same_turn_revision"
+          },
+          "first_final_reply_pcm": {
+            "status": "available",
+            "latency_ms": 7893.0,
+            "correlation": "same_turn_revision"
+          },
+          "final_server_stream_done": {
+            "status": "available",
+            "latency_ms": 12428.0,
+            "correlation": "same_playback_id"
+          },
+          "browser_final_completion_report": {
+            "status": "available",
+            "latency_ms": 16745.0,
+            "correlation": "same_playback_id"
+          }
+        }
+      },
+      {
+        "call_id": "5cdc50a0-55fd-4925-ad57-7c86c5da267b",
+        "turn_number": 1,
+        "turn_revision": null,
+        "committed": false,
+        "baseline_at_ms": null,
+        "failures": [],
+        "metrics": {
+          "first_acknowledgment_pcm": {
+            "status": "missing_event",
+            "latency_ms": null,
+            "correlation": "same_turn_revision"
+          },
+          "first_useful_prefix_pcm": {
+            "status": "missing_event",
+            "latency_ms": null,
+            "correlation": "same_turn_revision"
+          },
+          "first_final_reply_pcm": {
+            "status": "not_committed",
+            "latency_ms": null,
+            "correlation": "same_turn_revision"
+          },
+          "final_server_stream_done": {
+            "status": "not_committed",
+            "latency_ms": null,
+            "correlation": "same_turn_revision_without_playback_id"
+          },
+          "browser_final_completion_report": {
+            "status": "not_committed",
+            "latency_ms": null,
+            "correlation": "same_turn_revision_without_playback_id"
+          }
+        }
+      }
+    ],
+    "summary": {
+      "first_acknowledgment_pcm": {
+        "available_count": 0,
+        "missing_count": 7,
+        "missing_by_status": {
+          "missing_event": 7
+        },
+        "sample_status": "insufficient_samples",
+        "p50_ms": null,
+        "p95_ms": null
+      },
+      "first_useful_prefix_pcm": {
+        "available_count": 2,
+        "missing_count": 5,
+        "missing_by_status": {
+          "missing_event": 5
+        },
+        "sample_status": "insufficient_samples",
+        "p50_ms": null,
+        "p95_ms": null
+      },
+      "first_final_reply_pcm": {
+        "available_count": 2,
+        "missing_count": 5,
+        "missing_by_status": {
+          "not_committed": 5
+        },
+        "sample_status": "insufficient_samples",
+        "p50_ms": null,
+        "p95_ms": null
+      },
+      "final_server_stream_done": {
+        "available_count": 2,
+        "missing_count": 5,
+        "missing_by_status": {
+          "not_committed": 5
+        },
+        "sample_status": "insufficient_samples",
+        "p50_ms": null,
+        "p95_ms": null
+      },
+      "browser_final_completion_report": {
+        "available_count": 2,
+        "missing_count": 5,
+        "missing_by_status": {
+          "not_committed": 5
+        },
+        "sample_status": "insufficient_samples",
+        "p50_ms": null,
+        "p95_ms": null
+      }
+    }
+  },
+  "missing_call_count": 0,
+  "retention": "Synthetic PCM existed only in temporary isolated input files/memory; removed after the run.",
+  "limitations": [
+    "Observed pause is a controller event, not measured acoustic speech end.",
+    "PCM started means server output; server stream completion is not device playback completion.",
+    "Browser completion is a receipt observed by the server, not proof of physical audibility.",
+    "Missing revision or playback IDs are retained and their weaker correlation is explicit.",
+    "Quantiles describe only supplied observations; twenty samples do not establish representative latency or causal improvement.",
+    "Use matched deployment/configuration/input conditions before comparing reports. No audio or model inference is read or run.",
+    "The interruption case proves cancellation and continuation mechanics, not correct interpretation of the topic replacement.",
+    "Three cases are insufficient for p50/p95. No physical microphone/speaker/echo check or matched before/after benchmark."
+  ]
+}

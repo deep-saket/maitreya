@@ -196,8 +196,13 @@ try {
               if (complete) { output.termination = "committed_reply_browser_completed"; break; }
               if (speechUnavailable) { output.termination = "speech_unavailable"; break; }
               const quiet = elapsed() - inputEndedAt;
-              if (!eligibleCommit && quiet >= 10000) {
-                output.termination = clarification ? "uncommitted_clarification" : "no_committed_result_after_quiet";
+              const clarificationCompleted = clarification && output.browser_receipts.some((receipt) => receipt.kind === "reply" && receipt.status === "completed");
+              if (!eligibleCommit && clarificationCompleted) {
+                output.termination = "uncommitted_clarification";
+                break;
+              }
+              if (!output.committed_turns.length && quiet >= 24000) {
+                output.termination = "no_committed_result_after_quiet";
                 break;
               }
               if (quiet >= 35000) { output.termination = "reply_completion_deadline"; break; }

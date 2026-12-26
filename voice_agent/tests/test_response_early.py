@@ -203,6 +203,18 @@ def test_incomplete_chunk_can_acknowledge_and_verified_answer_keeps_its_basis():
     assert EarlyResponsePlanner.rejection(prefix, source) is None
 
 
+def test_unresolved_placeholder_is_not_spoken_as_a_fact():
+    candidate = EarlySpeechCandidate(
+        kind="answer_prefix",
+        text="LOMP is used in [context not provided].",
+        basis="model_knowledge",
+    )
+    assert (
+        EarlyResponsePlanner.rejection(candidate, context())
+        == "speech contains an unresolved placeholder"
+    )
+
+
 @pytest.mark.asyncio
 async def test_late_result_and_cancelled_or_stalled_model_do_not_publish(monkeypatch):
     store = Store(":memory:")

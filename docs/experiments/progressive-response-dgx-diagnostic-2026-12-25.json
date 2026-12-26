@@ -1,0 +1,646 @@
+{
+  "checked_at": "2026-12-25T10:27:22.181320+05:30",
+  "kind": "Diagnostic before stable-meaning playback and eligibility-cue fixes; not a passing acceptance run",
+  "roles": {
+    "vad_id": "6d542ecb-56cb-46ff-a3ce-aed02ce23f25",
+    "turn_id": "ceb4a658-1815-413e-9b4a-4a83f61bd847",
+    "understanding_id": "671cc553-8091-474f-9246-e777a3558db6"
+  },
+  "input_tts_deployment_id": "523ecd52-6c77-4568-82b0-f5ccdb463bbf",
+  "outcome": "Short synthetic acronym was misrecognized; long case proposed a useful opening but cut it off, then final semantic metadata validation failed. These failures drove subsequent fixes.",
+  "cases": [
+    {
+      "case": "lora",
+      "termination": "committed_reply_browser_completed",
+      "input_duration_ms": 1920,
+      "has_audio": false,
+      "errors": [],
+      "browser_receipts": [
+        {
+          "playback_id": "503b91b3-b019-4ce5-a984-ffbf1014362e",
+          "played_ms": 589,
+          "queued_ms": 130,
+          "status": "interrupted",
+          "kind": "acknowledgment",
+          "at_ms": 9418
+        },
+        {
+          "playback_id": "37afd6b0-abb3-4842-89b4-f9352dae874f",
+          "played_ms": 6400,
+          "queued_ms": 0,
+          "status": "completed",
+          "kind": "reply",
+          "at_ms": 16315.1
+        }
+      ],
+      "responses": [
+        {
+          "type": "GENERAL_CONVERSATION",
+          "status": "COMPLETED",
+          "text": "I'm sorry, I don't have any information about Loraeis in our current context. Could you tell me a bit more about what you are referring to?"
+        }
+      ],
+      "steps": [
+        {
+          "kind": "VOICE_EARLY_SPEECH_PROPOSED",
+          "at_ms": 3562,
+          "state": {
+            "chunk_id": "528e0367-6351-427b-9165-a57cce6d0589:1:1000",
+            "speech_candidate": {
+              "kind": "acknowledgment",
+              "text": "Can you tell me what?",
+              "basis": "heard_request",
+              "source_task_ids": []
+            },
+            "model": {
+              "deployment_id": "671cc553-8091-474f-9246-e777a3558db6",
+              "model_identifier": "google/gemma-4-E2B-it",
+              "latency_ms": 730
+            },
+            "prompt": {
+              "prompt_id": "early_voice_response",
+              "version": 1
+            }
+          }
+        },
+        {
+          "kind": "VOICE_EARLY_SPEECH_DECISION",
+          "at_ms": 3566,
+          "state": {
+            "reason": "acknowledgment is not neutral",
+            "chunk_id": "528e0367-6351-427b-9165-a57cce6d0589:1:1000",
+            "decision": "rejected"
+          }
+        },
+        {
+          "kind": "VOICE_ACK_AUDIO_STARTED",
+          "at_ms": 7581,
+          "state": {
+            "audio_kind": "acknowledgment",
+            "playback_id": "503b91b3-b019-4ce5-a984-ffbf1014362e"
+          }
+        },
+        {
+          "kind": "VOICE_BROWSER_PLAYBACK_PROGRESS",
+          "at_ms": 8619,
+          "state": {
+            "audio_kind": "acknowledgment",
+            "progress_kind": null,
+            "playback_status": "interrupted",
+            "fully_rendered_text": "",
+            "playback_id": "503b91b3-b019-4ce5-a984-ffbf1014362e",
+            "response_id": null
+          }
+        },
+        {
+          "kind": "VOICE_REPLY_AUDIO_STARTED",
+          "at_ms": 9019,
+          "state": {
+            "audio_kind": "reply",
+            "playback_id": "37afd6b0-abb3-4842-89b4-f9352dae874f"
+          }
+        },
+        {
+          "kind": "VOICE_BROWSER_PLAYBACK_PROGRESS",
+          "at_ms": 15476,
+          "state": {
+            "audio_kind": "reply",
+            "progress_kind": null,
+            "playback_status": "completed",
+            "fully_rendered_text": "I'm sorry, I don't have any information about Loraeis in our current context. Could you tell me a bit more about what you are referring to?",
+            "playback_id": "37afd6b0-abb3-4842-89b4-f9352dae874f",
+            "response_id": "46719e74-8669-4cf7-830c-7d52779152ee"
+          }
+        }
+      ]
+    },
+    {
+      "case": "long_lora",
+      "termination": "no_committed_result_after_quiet",
+      "input_duration_ms": 7840,
+      "has_audio": false,
+      "errors": [],
+      "browser_receipts": [
+        {
+          "playback_id": "f50efa0b-9072-4930-b160-197ca46e8dc8",
+          "played_ms": 30,
+          "queued_ms": 129,
+          "status": "interrupted",
+          "kind": "progress",
+          "at_ms": 9999
+        }
+      ],
+      "responses": [],
+      "steps": [
+        {
+          "kind": "VOICE_EARLY_SPEECH_DECISION",
+          "at_ms": 2348,
+          "state": {
+            "reason": "no usable chunk meaning yet",
+            "chunk_id": "b1fe429c-a21b-401b-bf3b-eab5075a2047:1:1000",
+            "decision": "none"
+          }
+        },
+        {
+          "kind": "VOICE_EARLY_SPEECH_PROPOSED",
+          "at_ms": 5845,
+          "state": {
+            "chunk_id": "b1fe429c-a21b-401b-bf3b-eab5075a2047:1:3000",
+            "speech_candidate": {
+              "kind": "answer_prefix",
+              "text": "Low-rank adaptation is a technique used to efficiently adapt large pre-trained models.",
+              "basis": "model_knowledge",
+              "source_task_ids": []
+            },
+            "model": {
+              "deployment_id": "671cc553-8091-474f-9246-e777a3558db6",
+              "model_identifier": "google/gemma-4-E2B-it",
+              "latency_ms": 1027
+            },
+            "prompt": {
+              "prompt_id": "early_voice_response",
+              "version": 1
+            }
+          }
+        },
+        {
+          "kind": "VOICE_EARLY_SPEECH_DECISION",
+          "at_ms": 5849,
+          "state": {
+            "reason": "current response candidate passed its provenance checks",
+            "chunk_id": "b1fe429c-a21b-401b-bf3b-eab5075a2047:1:3000",
+            "decision": "accepted"
+          }
+        },
+        {
+          "kind": "VOICE_EARLY_SPEECH_DISCARDED",
+          "at_ms": 7584,
+          "state": {
+            "reason": "newer chunk superseded this speech candidate",
+            "text": "Low-rank adaptation is a technique used to efficiently adapt large pre-trained models.",
+            "progress_kind": "answer_prefix",
+            "chunk_id": "b1fe429c-a21b-401b-bf3b-eab5075a2047:1:3000",
+            "decision": "discarded"
+          }
+        },
+        {
+          "kind": "VOICE_EARLY_SPEECH_PROPOSED",
+          "at_ms": 8877,
+          "state": {
+            "chunk_id": "b1fe429c-a21b-401b-bf3b-eab5075a2047:1:5500",
+            "speech_candidate": {
+              "kind": "answer_prefix",
+              "text": "Low-Rank Adaptation is a technique for efficiently fine-tuning large language models.",
+              "basis": "model_knowledge",
+              "source_task_ids": []
+            },
+            "model": {
+              "deployment_id": "671cc553-8091-474f-9246-e777a3558db6",
+              "model_identifier": "google/gemma-4-E2B-it",
+              "latency_ms": 939
+            },
+            "prompt": {
+              "prompt_id": "early_voice_response",
+              "version": 1
+            }
+          }
+        },
+        {
+          "kind": "VOICE_EARLY_SPEECH_DECISION",
+          "at_ms": 8882,
+          "state": {
+            "reason": "current response candidate passed its provenance checks",
+            "chunk_id": "b1fe429c-a21b-401b-bf3b-eab5075a2047:1:5500",
+            "decision": "accepted"
+          }
+        },
+        {
+          "kind": "VOICE_PROGRESS_AUDIO_STARTED",
+          "at_ms": 9480,
+          "state": {
+            "text": "Low-Rank Adaptation is a technique for efficiently fine-tuning large language models.",
+            "audio_kind": "progress",
+            "progress_kind": "answer_prefix",
+            "chunk_id": "b1fe429c-a21b-401b-bf3b-eab5075a2047:1:5500",
+            "playback_id": "f50efa0b-9072-4930-b160-197ca46e8dc8"
+          }
+        },
+        {
+          "kind": "VOICE_BROWSER_PLAYBACK_PROGRESS",
+          "at_ms": 9558,
+          "state": {
+            "audio_kind": "progress",
+            "progress_kind": "answer_prefix",
+            "playback_status": "interrupted",
+            "fully_rendered_text": "",
+            "chunk_id": "b1fe429c-a21b-401b-bf3b-eab5075a2047:1:5500",
+            "playback_id": "f50efa0b-9072-4930-b160-197ca46e8dc8",
+            "response_id": null
+          }
+        },
+        {
+          "kind": "VOICE_EARLY_SPEECH_PROPOSED",
+          "at_ms": 10688,
+          "state": {
+            "chunk_id": "b1fe429c-a21b-401b-bf3b-eab5075a2047:1:7500",
+            "speech_candidate": {
+              "kind": "answer_prefix",
+              "text": "Low-rank adaptation involves using a small number of trainable parameters.",
+              "basis": "model_knowledge",
+              "source_task_ids": []
+            },
+            "model": {
+              "deployment_id": "671cc553-8091-474f-9246-e777a3558db6",
+              "model_identifier": "google/gemma-4-E2B-it",
+              "latency_ms": 933
+            },
+            "prompt": {
+              "prompt_id": "early_voice_response",
+              "version": 1
+            }
+          }
+        },
+        {
+          "kind": "VOICE_EARLY_SPEECH_DECISION",
+          "at_ms": 10690,
+          "state": {
+            "reason": "current response candidate passed its provenance checks",
+            "chunk_id": "b1fe429c-a21b-401b-bf3b-eab5075a2047:1:7500",
+            "decision": "accepted"
+          }
+        },
+        {
+          "kind": "INFER_FAILED",
+          "at_ms": 15567,
+          "state": {}
+        },
+        {
+          "kind": "SILENCE_CONFIRMATION_HELD",
+          "at_ms": 15617,
+          "state": {
+            "reason": "Model output failed semantic schema validation: entities"
+          }
+        },
+        {
+          "kind": "VOICE_EARLY_SPEECH_DISCARDED",
+          "at_ms": 15975,
+          "state": {
+            "reason": "candidate expired",
+            "text": "Low-rank adaptation involves using a small number of trainable parameters.",
+            "progress_kind": "answer_prefix",
+            "chunk_id": "b1fe429c-a21b-401b-bf3b-eab5075a2047:1:7500",
+            "decision": "discarded"
+          }
+        },
+        {
+          "kind": "VOICE_EARLY_SPEECH_DISCARDED",
+          "at_ms": 17897,
+          "state": {
+            "reason": "call closed",
+            "chunk_id": "b1fe429c-a21b-401b-bf3b-eab5075a2047:1:11000",
+            "decision": "cancelled"
+          }
+        },
+        {
+          "kind": "VOICE_EARLY_SPEECH_DECISION",
+          "at_ms": 17899,
+          "state": {
+            "reason": "response planning cancelled for newer input or final priority",
+            "chunk_id": "b1fe429c-a21b-401b-bf3b-eab5075a2047:1:11000",
+            "decision": "cancelled"
+          }
+        }
+      ]
+    }
+  ],
+  "timing_report": {
+    "schema_version": 1,
+    "timing_source": "saved_call_steps.at_ms",
+    "baseline": "first observed PAUSE_CANDIDATE within the same call, turn and revision",
+    "minimum_quantile_samples": 20,
+    "call_count": 2,
+    "observation_count": 3,
+    "empty_calls": [],
+    "limitations": [
+      "Observed pause is a controller event, not measured acoustic speech end.",
+      "PCM started means server output; server stream completion is not device playback completion.",
+      "Browser completion is a receipt observed by the server, not proof of physical audibility.",
+      "Missing revision or playback IDs are retained and their weaker correlation is explicit.",
+      "Quantiles describe only supplied observations; twenty samples do not establish representative latency or causal improvement.",
+      "Use matched deployment/configuration/input conditions before comparing reports. No audio or model inference is read or run."
+    ],
+    "observations": [
+      {
+        "call_id": "838bde0e-a1b7-4d04-add1-f1bb8fe5ffef",
+        "turn_number": 1,
+        "turn_index": 1,
+        "turn_revision": 1,
+        "revision_known": true,
+        "committed": true,
+        "baseline_event": "PAUSE_CANDIDATE",
+        "baseline_at_ms": 2519.0,
+        "metrics": {
+          "first_acknowledgment_pcm": {
+            "status": "available",
+            "latency_ms": 5062.0,
+            "event_kind": "VOICE_ACK_AUDIO_STARTED",
+            "event_at_ms": 7581.0,
+            "chunk_id": null,
+            "playback_id": "503b91b3-b019-4ce5-a984-ffbf1014362e",
+            "correlation": "same_turn_revision"
+          },
+          "first_useful_prefix_pcm": {
+            "status": "missing_event",
+            "latency_ms": null,
+            "event_kind": null,
+            "event_at_ms": null,
+            "chunk_id": null,
+            "playback_id": null,
+            "correlation": "same_turn_revision"
+          },
+          "first_final_reply_pcm": {
+            "status": "available",
+            "latency_ms": 6500.0,
+            "event_kind": "VOICE_REPLY_AUDIO_STARTED",
+            "event_at_ms": 9019.0,
+            "chunk_id": null,
+            "playback_id": "37afd6b0-abb3-4842-89b4-f9352dae874f",
+            "correlation": "same_turn_revision"
+          },
+          "final_server_stream_done": {
+            "status": "available",
+            "latency_ms": 9697.0,
+            "event_kind": "VOICE_AUDIO_STREAM_DONE",
+            "event_at_ms": 12216.0,
+            "chunk_id": null,
+            "playback_id": "37afd6b0-abb3-4842-89b4-f9352dae874f",
+            "correlation": "same_playback_id"
+          },
+          "browser_final_completion_report": {
+            "status": "available",
+            "latency_ms": 12957.0,
+            "event_kind": "VOICE_BROWSER_PLAYBACK_PROGRESS",
+            "event_at_ms": 15476.0,
+            "chunk_id": null,
+            "playback_id": "37afd6b0-abb3-4842-89b4-f9352dae874f",
+            "correlation": "same_playback_id"
+          }
+        },
+        "failures": [],
+        "early_speech_decisions": [
+          {
+            "kind": "VOICE_EARLY_SPEECH_DECISION",
+            "at_ms": 3566.0,
+            "decision": "rejected",
+            "reason": "acknowledgment is not neutral",
+            "chunk_id": "528e0367-6351-427b-9165-a57cce6d0589:1:1000"
+          }
+        ]
+      },
+      {
+        "call_id": "838bde0e-a1b7-4d04-add1-f1bb8fe5ffef",
+        "turn_number": 1,
+        "turn_index": 1,
+        "turn_revision": null,
+        "revision_known": false,
+        "committed": false,
+        "baseline_event": "PAUSE_CANDIDATE",
+        "baseline_at_ms": null,
+        "metrics": {
+          "first_acknowledgment_pcm": {
+            "status": "missing_event",
+            "latency_ms": null,
+            "event_kind": null,
+            "event_at_ms": null,
+            "chunk_id": null,
+            "playback_id": null,
+            "correlation": "same_turn_revision"
+          },
+          "first_useful_prefix_pcm": {
+            "status": "missing_event",
+            "latency_ms": null,
+            "event_kind": null,
+            "event_at_ms": null,
+            "chunk_id": null,
+            "playback_id": null,
+            "correlation": "same_turn_revision"
+          },
+          "first_final_reply_pcm": {
+            "status": "not_committed",
+            "latency_ms": null,
+            "event_kind": null,
+            "event_at_ms": null,
+            "chunk_id": null,
+            "playback_id": null,
+            "correlation": "same_turn_revision"
+          },
+          "final_server_stream_done": {
+            "status": "not_committed",
+            "latency_ms": null,
+            "event_kind": null,
+            "event_at_ms": null,
+            "chunk_id": null,
+            "playback_id": null,
+            "correlation": "same_turn_revision_without_playback_id"
+          },
+          "browser_final_completion_report": {
+            "status": "not_committed",
+            "latency_ms": null,
+            "event_kind": null,
+            "event_at_ms": null,
+            "chunk_id": null,
+            "playback_id": null,
+            "correlation": "same_turn_revision_without_playback_id"
+          }
+        },
+        "failures": [],
+        "early_speech_decisions": []
+      },
+      {
+        "call_id": "9863ba3a-a42b-4362-8216-4e8b1fc8433d",
+        "turn_number": 1,
+        "turn_index": 1,
+        "turn_revision": 1,
+        "revision_known": true,
+        "committed": false,
+        "baseline_event": "PAUSE_CANDIDATE",
+        "baseline_at_ms": 8496.0,
+        "metrics": {
+          "first_acknowledgment_pcm": {
+            "status": "missing_event",
+            "latency_ms": null,
+            "event_kind": null,
+            "event_at_ms": null,
+            "chunk_id": null,
+            "playback_id": null,
+            "correlation": "same_turn_revision"
+          },
+          "first_useful_prefix_pcm": {
+            "status": "available",
+            "latency_ms": 984.0,
+            "event_kind": "VOICE_PROGRESS_AUDIO_STARTED",
+            "event_at_ms": 9480.0,
+            "chunk_id": "b1fe429c-a21b-401b-bf3b-eab5075a2047:1:5500",
+            "playback_id": "f50efa0b-9072-4930-b160-197ca46e8dc8",
+            "correlation": "same_turn_revision"
+          },
+          "first_final_reply_pcm": {
+            "status": "not_committed",
+            "latency_ms": null,
+            "event_kind": null,
+            "event_at_ms": null,
+            "chunk_id": null,
+            "playback_id": null,
+            "correlation": "same_turn_revision"
+          },
+          "final_server_stream_done": {
+            "status": "not_committed",
+            "latency_ms": null,
+            "event_kind": null,
+            "event_at_ms": null,
+            "chunk_id": null,
+            "playback_id": null,
+            "correlation": "same_turn_revision_without_playback_id"
+          },
+          "browser_final_completion_report": {
+            "status": "not_committed",
+            "latency_ms": null,
+            "event_kind": null,
+            "event_at_ms": null,
+            "chunk_id": null,
+            "playback_id": null,
+            "correlation": "same_turn_revision_without_playback_id"
+          }
+        },
+        "failures": [
+          {
+            "kind": "TURN_CHECK_UNAVAILABLE",
+            "at_ms": 11993.0,
+            "reason": "Waiting for a longer pause to check the same turn.",
+            "failure_kind": "TimeoutError"
+          },
+          {
+            "kind": "INFER_FAILED",
+            "at_ms": 15567.0
+          }
+        ],
+        "early_speech_decisions": [
+          {
+            "kind": "VOICE_EARLY_SPEECH_DECISION",
+            "at_ms": 2348.0,
+            "decision": "none",
+            "reason": "no usable chunk meaning yet",
+            "chunk_id": "b1fe429c-a21b-401b-bf3b-eab5075a2047:1:1000"
+          },
+          {
+            "kind": "VOICE_EARLY_SPEECH_DECISION",
+            "at_ms": 5849.0,
+            "decision": "accepted",
+            "reason": "current response candidate passed its provenance checks",
+            "chunk_id": "b1fe429c-a21b-401b-bf3b-eab5075a2047:1:3000"
+          },
+          {
+            "kind": "VOICE_EARLY_SPEECH_DISCARDED",
+            "at_ms": 7584.0,
+            "decision": "discarded",
+            "reason": "newer chunk superseded this speech candidate",
+            "chunk_id": "b1fe429c-a21b-401b-bf3b-eab5075a2047:1:3000"
+          },
+          {
+            "kind": "VOICE_EARLY_SPEECH_DECISION",
+            "at_ms": 8882.0,
+            "decision": "accepted",
+            "reason": "current response candidate passed its provenance checks",
+            "chunk_id": "b1fe429c-a21b-401b-bf3b-eab5075a2047:1:5500"
+          },
+          {
+            "kind": "VOICE_EARLY_SPEECH_DECISION",
+            "at_ms": 10690.0,
+            "decision": "accepted",
+            "reason": "current response candidate passed its provenance checks",
+            "chunk_id": "b1fe429c-a21b-401b-bf3b-eab5075a2047:1:7500"
+          },
+          {
+            "kind": "VOICE_EARLY_SPEECH_DISCARDED",
+            "at_ms": 15975.0,
+            "decision": "discarded",
+            "reason": "candidate expired",
+            "chunk_id": "b1fe429c-a21b-401b-bf3b-eab5075a2047:1:7500"
+          },
+          {
+            "kind": "VOICE_EARLY_SPEECH_DISCARDED",
+            "at_ms": 17897.0,
+            "decision": "cancelled",
+            "reason": "call closed",
+            "chunk_id": "b1fe429c-a21b-401b-bf3b-eab5075a2047:1:11000"
+          },
+          {
+            "kind": "VOICE_EARLY_SPEECH_DECISION",
+            "at_ms": 17899.0,
+            "decision": "cancelled",
+            "reason": "response planning cancelled for newer input or final priority",
+            "chunk_id": "b1fe429c-a21b-401b-bf3b-eab5075a2047:1:11000"
+          }
+        ]
+      }
+    ],
+    "summary": {
+      "first_acknowledgment_pcm": {
+        "available_count": 1,
+        "missing_count": 2,
+        "missing_by_status": {
+          "missing_event": 2
+        },
+        "sample_status": "insufficient_samples",
+        "p50_ms": null,
+        "p95_ms": null
+      },
+      "first_useful_prefix_pcm": {
+        "available_count": 1,
+        "missing_count": 2,
+        "missing_by_status": {
+          "missing_event": 2
+        },
+        "sample_status": "insufficient_samples",
+        "p50_ms": null,
+        "p95_ms": null
+      },
+      "first_final_reply_pcm": {
+        "available_count": 1,
+        "missing_count": 2,
+        "missing_by_status": {
+          "not_committed": 2
+        },
+        "sample_status": "insufficient_samples",
+        "p50_ms": null,
+        "p95_ms": null
+      },
+      "final_server_stream_done": {
+        "available_count": 1,
+        "missing_count": 2,
+        "missing_by_status": {
+          "not_committed": 2
+        },
+        "sample_status": "insufficient_samples",
+        "p50_ms": null,
+        "p95_ms": null
+      },
+      "browser_final_completion_report": {
+        "available_count": 1,
+        "missing_count": 2,
+        "missing_by_status": {
+          "not_committed": 2
+        },
+        "sample_status": "insufficient_samples",
+        "p50_ms": null,
+        "p95_ms": null
+      }
+    }
+  },
+  "retention": "No input audio in this report; synthetic PCM and isolated storage were removed after the run.",
+  "limitations": [
+    "Actual browser AudioContext receipts do not prove physical speaker audibility.",
+    "Two diagnostic observations cannot establish latency distributions or causal improvement.",
+    "The corrected version still requires a stable Foundation tunnel for repeated live qualification."
+  ]
+}

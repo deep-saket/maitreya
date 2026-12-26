@@ -74,6 +74,8 @@ class VoiceController:
         self.early_task = None
         self.early_chunk_id = None
         self.early_state = None
+        self.early_semantic_key = None
+        self.valid_early_chunks = set()
         self.progress_gap = 0
         self.progress_committed_revision = None
         self.queue = asyncio.Queue(maxsize=100)  # at most four seconds at 40 ms/frame
@@ -92,6 +94,8 @@ class VoiceController:
         self.provisional_task = None
         self.provisional_at = 0.0
         self.provisional_bytes = 0
+        self.latest_speech_boundary = 0
+        self.last_snapshot_speech_boundary = 0
         self.playback_simulated = False
         self.closed = False
         self.failed = False
@@ -170,10 +174,15 @@ class VoiceController:
             ) from None
 
     async def invalidate(self):
+        if not self.active:
+            self.latest_speech_boundary = 0
+            self.last_snapshot_speech_boundary = 0
         self.held_turn = None
         self.clarification_candidate_revision = None
         self.progress.clear()
         self.early_chunk_id = None
+        self.early_semantic_key = None
+        self.valid_early_chunks.clear()
         self.cancel_early_response("speech resumed")
         if self.provisional_task and not self.provisional_task.done():
             self.provisional_task.cancel()
@@ -333,6 +342,7 @@ class VoiceController:
                 self.active.extend(window)
             self.speech = True
             self.silence_seconds = 0
+            self.latest_speech_boundary = len(self.active)
         elif self.active:
             self.silence_seconds += len(window) / 32000
             if self.speech:
@@ -374,13 +384,14 @@ class VoiceController:
             and (self.pending is None or self.pending.done())
             and self.engine.on_provisional
             and self.active
-            and len(self.active) - self.provisional_bytes
+            and self.latest_speech_boundary - self.last_snapshot_speech_boundary
             >= self.configuration.partial_understanding_min_audio_seconds * 32000
             and time.monotonic() - self.provisional_at
             >= self.configuration.partial_understanding_interval_seconds
             and (self.provisional_task is None or self.provisional_task.done())
         ):
             self.provisional_at = time.monotonic()
+            self.last_snapshot_speech_boundary = self.latest_speech_boundary
             self.provisional_task = asyncio.create_task(
                 self.snapshot(bytes(self.active), self.revision)
             )
@@ -413,7 +424,7 @@ class VoiceController:
                         and self.revision == revision
                         and (
                             not state.get("chunk_id")
-                            or self.early_chunk_id == state["chunk_id"]
+                            or state["chunk_id"] in self.valid_early_chunks
                         )
                     ),
                     ack_allowed=False,
@@ -425,9 +436,35 @@ class VoiceController:
     def prepare_early_response(self, planner, context, state):
         """Own one cancellable response task; the response layer owns its content."""
         self.cancel_early_response("newer chunk arrived")
-        self.progress.supersede("early-response")
-        if self.speaker and self.early_chunk_id:
-            self.speaker.supersede_chunk(self.early_chunk_id)
+        semantic_key = (
+            context.draft_id,
+            context.turn_revision,
+            context.objective,
+            tuple(
+                (item.get("route"), item.get("capability_id"))
+                for item in context.route_decisions
+            ),
+            (context.handoff or {}).get("handoff_id"),
+        )
+        same_meaning = (
+            bool(context.objective) and semantic_key == self.early_semantic_key
+        )
+        if not same_meaning:
+            self.progress.supersede("early-response")
+            if self.speaker:
+                for old_chunk in self.valid_early_chunks:
+                    self.speaker.supersede_chunk(old_chunk)
+            self.valid_early_chunks.clear()
+        self.early_semantic_key = semantic_key
+        self.valid_early_chunks.add(context.chunk_id)
+        if len(self.valid_early_chunks) > 16:
+            # Evict provenance together with its queued/browser-buffered speech.
+            # Otherwise a later withdrawal cannot find and stop an old prefix.
+            self.progress.supersede("early-response")
+            if self.speaker:
+                for old_chunk in self.valid_early_chunks - {context.chunk_id}:
+                    self.speaker.supersede_chunk(old_chunk)
+            self.valid_early_chunks = {context.chunk_id}
         self.early_chunk_id = context.chunk_id
         self.early_state = {
             **state,
@@ -730,7 +767,7 @@ class VoiceController:
         # A generic repeat invitation starts fresh. A focused question about
         # a missing reference retains the original request so a short answer
         # (e.g. "Moshi") can resolve it.
-        if reason == "prolonged_pause":
+        if reason in {"prolonged_pause", "interpretation_failed"}:
             self.active.clear()
             self.held_turn = None
             self.provisional_bytes = 0
@@ -896,6 +933,16 @@ class VoiceController:
                 return
             if pause_confirmation and not out.get("turn"):
                 if not self.closed and revision == self.revision:
+                    if out.get("error") not in {
+                        PAUSE_NOT_CONFIRMED,
+                        NON_FINAL_UNDERSTANDING_ERROR,
+                    }:
+                        await self.deliver_clarification(
+                            revision,
+                            "I couldn’t interpret that reliably. Could you repeat the question?",
+                            "interpretation_failed",
+                        )
+                        return
                     if out.get("error") in {
                         PAUSE_NOT_CONFIRMED,
                         NON_FINAL_UNDERSTANDING_ERROR,
@@ -923,6 +970,13 @@ class VoiceController:
                             "reason": "Acoustic end detected, but the thought was unfinished."
                         },
                     )
+                return
+            if not out.get("turn") and out.get("error"):
+                await self.deliver_clarification(
+                    revision,
+                    "I couldn’t interpret that reliably. Could you repeat the question?",
+                    "interpretation_failed",
+                )
                 return
             if not self.closed and revision == self.revision:
                 # A rejected model result ends this attempt as well. Retaining

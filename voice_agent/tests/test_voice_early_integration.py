@@ -108,8 +108,75 @@ async def test_replaced_chunk_stops_only_its_own_audio(monkeypatch):
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("pause_confirmation", [False, True])
+async def test_invalid_final_schema_asks_once_and_rearms_without_retry(
+    tmp_path, pause_confirmation
+):
+    class BrokenGateway:
+        calls = 0
+
+        async def understand(self, *args, **kwargs):
+            self.calls += 1
+            raise ValueError("Model output failed semantic schema validation: entities")
+
+        async def speech(self, *args, **kwargs):
+            return {
+                "events": [{"type": "turn", "state": "complete", "confidence": 1.0}]
+            }
+
+    class Speaker:
+        def __init__(self):
+            self.lines = []
+
+        async def interrupt(self):
+            pass
+
+        def offer(self, turn, state, valid, **kwargs):
+            assert valid()
+            self.lines.append(kwargs["text"])
+
+    store = Store(str(tmp_path / "invalid-final.sqlite"))
+    sid = store.session()["id"]
+    gateway = BrokenGateway()
+    speaker = Speaker()
+    speaker.lines = []
+
+    async def send(message):
+        pass
+
+    controller = VoiceController(
+        Engine(store, gateway),
+        gateway,
+        sid,
+        Settings(),
+        "vad",
+        "turn",
+        "model",
+        send,
+        speaker=speaker,
+    )
+    controller.revision = 1
+    controller.active = bytearray(b"\x01\x00" * 8000)
+    try:
+        await controller.finalize(
+            bytes(controller.active), 1, pause_confirmation=pause_confirmation
+        )
+        for _ in range(4):
+            await controller.apply_vad_window(bytes(16000), [], "fixture", 1)
+        assert gateway.calls == 1
+        assert len(speaker.lines) == 1 and "repeat" in speaker.lines[0]
+        assert not controller.active and not store.turns(sid)
+        assert not store.rows("SELECT * FROM outbox")
+    finally:
+        await controller.close()
+        store.db.close()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("same_meaning", [False, True])
 async def test_newer_chunk_with_no_candidate_cannot_leave_an_old_prefix_queued(
     tmp_path,
+    same_meaning,
 ):
     store = Store(str(tmp_path / "superseded.sqlite"))
     sid = store.session()["id"]
@@ -151,20 +218,24 @@ async def test_newer_chunk_with_no_candidate_cannot_leave_an_old_prefix_queued(
                 chunk_id=chunk,
                 turn_revision=1,
                 audio_boundary_ms=1000 if chunk == "old" else 2000,
+                objective="What is LoRA?" if chunk == "old" or same_meaning else None,
             )
             controller.prepare_early_response(
                 Planner(), context, dict(controller.voice_state)
             )
             await controller.early_task
         assert controller.early_chunk_id == "new"
-        assert controller.progress.take(1, 0, 0) is None
-        assert stopped == ["old"]
+        candidate = controller.progress.take(1, 0, 0)
+        assert (candidate.context["chunk_id"] if candidate else None) == (
+            "old" if same_meaning else None
+        )
+        assert stopped == ([] if same_meaning else ["old"])
         events = store.events(controller.voice_state["trace_id"])
         queued = next(
             event for event in events if event["event_type"] == "VOICE_PROGRESS_QUEUED"
         )
         assert queued["state_after"]["chunk_id"] == "old"
-        assert any(
+        assert same_meaning or any(
             event["event_type"] == "VOICE_EARLY_SPEECH_DISCARDED" for event in events
         )
     finally:

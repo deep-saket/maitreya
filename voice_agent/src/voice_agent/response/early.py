@@ -179,6 +179,12 @@ class EarlyResponsePlanner:
             return "no useful early speech proposed"
         if not text or _ACTION.search(text):
             return "empty speech or unsupported action claim"
+        if re.search(
+            r"\[[^\]]*\b(?:not provided|unknown|missing|placeholder)\b[^\]]*\]",
+            text,
+            re.IGNORECASE,
+        ):
+            return "speech contains an unresolved placeholder"
         if candidate.source_task_ids:
             return "no committed task is a source for this provisional draft"
         if candidate.kind == "acknowledgment":
@@ -266,7 +272,21 @@ class EarlyResponsePlanner:
                 "audio_boundary_ms",
             }
         )
+        model_input["eligible_kinds"] = (
+            ["acknowledgment", "none"]
+            if not context.objective
+            else ["answer_prefix", "acknowledgment", "progress", "none"]
+        )
         prompt = self.prompts.compose("early_voice_response", context=model_input)
+        cue = (
+            "The objective is absent, so return only a neutral acknowledgment or none. "
+            "For an acknowledgment choose I see., Sure., or I'm listening. "
+            "Never repeat, complete or answer the heard fragment; never ask a question."
+            if not context.objective
+            else "Propose one eligible candidate for the objective using the supplied context. "
+            "Return only the specified JSON object, with no role narration."
+        )
+        messages = [*prompt["messages"], {"role": "user", "content": cue}]
         cfg = dict(context.configuration or self.get_settings())
         cfg.update(
             max_tokens=256,
@@ -276,7 +296,7 @@ class EarlyResponsePlanner:
         try:
             async with asyncio.timeout(EARLY_RESPONSE_TIMEOUT):
                 generated = await self.gateway.text(
-                    prompt["messages"],
+                    messages,
                     deployment_id=cfg.get("text_deployment_id"),
                     settings=cfg,
                 )
@@ -290,6 +310,7 @@ class EarlyResponsePlanner:
                     **identity,
                     "speech_candidate": candidate.model_dump(),
                     "model_input": model_input,
+                    "model_messages": messages,
                     "prompt": {
                         "prompt_id": "early_voice_response",
                         "version": prompt["version"],

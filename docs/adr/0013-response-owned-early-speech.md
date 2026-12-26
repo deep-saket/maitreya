@@ -1,6 +1,6 @@
 # ADR0013: Response-owned early speech from chunk context
 
-Status: implemented, local verification complete; DGX qualification blocked on 25 December 2026.
+Status: implemented, local verification complete; real DGX mechanics observed, full quality/latency qualification open on 26 December 2026 UTC.
 
 The user requested progressive acknowledgments and useful answer openings, and clarified that composing speech belongs in the response layer. The current executable owners are Module 1 hearing, Module 2 draft/task orchestration and Module 3 response composition. Existing quiet-gap arbitration, revision cancellation and browser playback receipts already worked; they were extended rather than replaced or renumbered.
 
@@ -9,6 +9,10 @@ Module 1 now extracts an objective and optional `heard_fragment`. The legacy ack
 This is a separate text-model call because hearing must remain extraction-only. It runs in a cancellable background task, has a two-second client deadline, uses the call's pinned text deployment and admits one newest-chunk job. Final understanding cancels unfinished lower-priority work without waiting for a response proposal. Remote worker cancellation is not guaranteed. This avoids adding a blocking model hop to final commitment; its contention/latency still needs real DGX measurement.
 
 The voice controller owns task lifetime, quiet detection, candidate queue and interruption. It does not generate response text. Completed current candidates survive the start of acoustic endpointing. Stale, expired, duplicate and cancelled work is inspectable. The existing speaker owns transient TTS and validated browser receipts. Only an exact, fully browser-rendered opening can be omitted from subsequent spoken output; written responses remain complete. Partial playback and scheduled/generated text alone cannot omit content. A different or corrected final answer remains intact.
+
+Compatibility is scoped by exact draft, revision, objective, routes and current handoff identity. A compatible newer chunk may retain a ready or playing opening with the original source chunk ID; changed or withdrawn meaning clears its queue/dedupe phase and stops old scope playback. The bounded 16-chunk provenance set stops evicted buffers before forgetting their IDs. A model-contract failure asks once for repetition and starts fresh, rather than silently holding or automatically retrying the failed audio. Caller-side eligibility guidance and actual model messages are inspectable alongside the immutable response prompt version.
+
+A separate attempted-speech boundary prevents failed snapshots retrying identical audio as silence grows. Only a successful snapshot advances the delta cursor. Final commitment watches for published text while preserving matching interim playback; publication preempts immediately. Resumption/close cancels that watcher. Interim TTS has a 1.6-second first-frame bound and a separate 12-second continuing-stream budget, so a valid started opening is not cut by its startup deadline.
 
 The Calls UI defaults progressive replies on independently of its default-off recording checkbox. Per-call options are Pydantic-validated. PCM remains unretained unless explicitly approved. Hearing snapshots and Module 3 context/proposal/decision/selection/discard, synthesis and browser timing are separate events. Neither the candidate nor the queue creates a durable turn/task or changes atomic commitment/outbox ownership.
 

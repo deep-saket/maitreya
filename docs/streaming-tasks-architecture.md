@@ -10,6 +10,8 @@ The context node separates empty/fixture conversation state, capability registry
 
 Global experimental snapshot settings remain available. Calls explicitly default progressive replies on, independently of recording, with two-second cadence and a one-second new-audio minimum. Independent WAV/delta requests are bounded to one hearing job and checked by revision. A snapshot may finish alongside acoustic endpointing; unfinished lower-priority work is cancelled before final Gemma inference. Snapshots are not native incremental decoding and never commit turns or tasks. Remote worker cancellation is not guaranteed.
 
+The controller tracks attempted speech separately from successfully consumed delta audio. Failed snapshots require fresh speech before another attempt; trailing silence cannot repeatedly submit the same clip. Invalid final schema prompts one repeat invitation, clears the clip and commits nothing.
+
 ## Module 2
 
 `orchestration/graph.py` defines the actual StateGraph. Nodes ingest, validate identity/revision, update request/candidate state, finalize, select capability, build/validate proposals, retrieve/persist tasks, dispatch registered handlers, validate/persist outcomes and publish response state. Conditional edges separate provisional, task and conversational paths. `/api/v1/graphs/orchestration` exports this compiled graph; the UI does not maintain a second executable topology.
@@ -25,6 +27,8 @@ Routing distinguishes supported retrieval, general conversation, in-domain missi
 `response/early.py` owns per-chunk response planning from extracted meaning, bounded dialogue, actual tasks/results and the current verified handoff. It emits typed candidates and explicit provenance decisions, with one cancellable two-second background request using the call's text deployment. Module 1 remains extraction-only. The controller owns quiet-gap selection and interruption; the speaker owns transient PCM and browser receipts. An exact fully rendered answer opening can be omitted from final speech while the durable written answer remains complete. See [ADR0013](adr/0013-response-owned-early-speech.md).
 
 Grounded generation is conservatively accepted only when it preserves the complete canonical answer. Unverified additions/paraphrases fall back to stored answer text, preserving review qualifications. This is an extractive safety gate, not comprehensive factual verification. Scientific source claims are not independently reviewed.
+
+Compatible chunks preserve prepared/playing openings within a bounded provenance scope; changed meaning or eviction explicitly stops old buffers. A final-response watcher waits for published text before preempting matching interim playback, and cancels on resumption/close. Interim synthesis has separate first-frame and continuing-stream budgets. See the [current review and real failures](review-progressive-response-2026-12-25.md).
 
 Response epochs invalidate stale generation when new input or speech resumes. Cancelling a response does not cancel unrelated durable tasks. GENERATED/GENERATING, PUBLISHED_UI, ACKNOWLEDGED_UI, CANCELLED and FAILED metadata distinguish generation and UI receipt. An acknowledgment means the browser rendered the response, not that the user read or heard it. Optional Foundation speech has separate scheduling and rendered-phrase receipts; those are not physical audibility measurements. Complete-response endpoints produce final text, never simulated token deltas.
 

@@ -309,6 +309,7 @@ def turn_projection(store, call):
                 "speech_candidate",
                 "context_snapshot",
                 "model_input",
+                "model_messages",
                 "playback_id",
                 "response_id",
                 "decision",

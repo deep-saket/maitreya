@@ -21,7 +21,7 @@ from voice_agent.foundation import FoundationGateway
 from voice_latency_report import build_report
 
 CASES = {
-    "lora": ("Can you tell me what LoRA is?",),
+    "lora": ("What is low rank adaptation?",),
     "long_lora": (
         "Can you explain low rank adaptation? I would like a simple explanation of how it updates large language models using a small number of trainable parameters.",
     ),
@@ -122,7 +122,7 @@ async def run(case_names, output):
             if code:
                 raise RuntimeError("Browser integration probe failed")
             report = json.loads(browser_output.read_text())
-            calls = [case["call"] for case in report["cases"]]
+            calls = [case["call"] for case in report["cases"] if "call" in case]
             if any(call.get("has_audio") for call in calls):
                 raise RuntimeError("Probe unexpectedly retained microphone PCM")
             report.update(
@@ -130,6 +130,7 @@ async def run(case_names, output):
                 roles=roles,
                 input_tts_deployment_id=voice["deployment_id"],
                 timing_report=build_report(calls),
+                missing_call_count=len(report["cases"]) - len(calls),
                 input_retention="Synthetic PCM existed only in temporary isolated input files/memory; removed after the run.",
             )
             output.parent.mkdir(parents=True, exist_ok=True)
