@@ -7,6 +7,7 @@ import time
 
 from pydantic import ValidationError
 
+from voice_agent.conversation import recent_dialogue
 from voice_agent.storage import redact
 
 from .schemas import EarlyResponseContext, EarlySpeechCandidate
@@ -123,12 +124,7 @@ class EarlyResponsePlanner:
                     }
                 )
         conversation = self.context_provider(session_id)
-        conversation = {
-            "messages": [
-                {"role": item["role"], "content": str(item["content"])[:480]}
-                for item in conversation.get("messages", [])[-4:]
-            ]
-        }
+        conversation = {"messages": recent_dialogue(conversation, char_limit=480)}
         if handoff:
             output = handoff.get("output") or {}
             handoff = {

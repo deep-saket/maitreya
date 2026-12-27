@@ -338,7 +338,12 @@ class PromptRegistry:
         )
         voice_context = values.get("context")
         if (
-            id in {"module1_live_final", "module1_pause_confirmation"}
+            id
+            in {
+                "module1_live_final",
+                "module1_pause_confirmation",
+                "module1_voice_proposal",
+            }
             and isinstance(voice_context, dict)
             and voice_context.get("recent_exchange")
         ):
@@ -346,7 +351,9 @@ class PromptRegistry:
                 "\n\nA short follow-up may be a complete request. Use the latest exchange "
                 "to resolve a uniquely clear reference, such as 'that answer' after "
                 "the assistant gave one number or 'it' after one main topic. Keep the "
-                "new question or instruction in objectives. Do not include past requests "
+                "new question or instruction in "
+                + ("objective" if id == "module1_voice_proposal" else "objectives")
+                + ". Do not include past requests "
                 "as new objectives, and do not invent a referent if several fit."
             )
         audio_slice = values.get("context")

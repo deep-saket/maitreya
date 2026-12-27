@@ -1,0 +1,11 @@
+{
+  "checked_at": "2026-12-27T07:18:11.964637+00:00",
+  "kind": "Single synthetic same-session chunk-reference diagnostic; no latency or accuracy benchmark",
+  "input_text": "What about its memory usage?",
+  "input_retained": false,
+  "failure_kind": "GatewayError",
+  "stage": "gateway_discovery",
+  "inference_ran": false,
+  "synthetic_audio_generated": false,
+  "readiness": "Normal studio independently reported Foundation gateway unavailable with zero registry models."
+}

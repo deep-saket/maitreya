@@ -16,6 +16,8 @@ A separate attempted-speech boundary prevents failed snapshots retrying identica
 
 The Calls UI defaults progressive replies on independently of its default-off recording checkbox. Per-call options are Pydantic-validated. PCM remains unretained unless explicitly approved. Hearing snapshots and Module 3 context/proposal/decision/selection/discard, synthesis and browser timing are separate events. Neither the candidate nor the queue creates a durable turn/task or changes atomic commitment/outbox ownership.
 
+The conversation-memory follow-up also supplies compact same-session dialogue to chunk hearing, closing the gap where only response composition could see prior exchanges. A shared bounded text projection handles interrupted playback consistently for chunk/final understanding and early response composition. Context is data for reference resolution, not a new objective or evidence source. This reuses the existing provider and introduces no cross-call memory or new persistence owner. See [memory flow and limits](../chunk-response-memory.md).
+
 Alternatives were expanding the hearing model into a response writer or waiting until final commitment for all speech. The former mixes ownership; the latter preserves the reported silence. The response branch is an asynchronous side component; the compiled LangGraph topology remains the source of actual graph exports and the architecture registry labels its conceptual component separately.
 
 See [verification and remaining work](../review-progressive-response-2026-12-25.md), [API](../api-reference.md), [ownership](../state-ownership.md) and [architecture](../streaming-tasks-architecture.md).

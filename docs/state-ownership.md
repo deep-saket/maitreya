@@ -9,6 +9,7 @@
 | Session lifecycle | Engine / stop route | UI, graph commitment | SQLite sessions | Restart changes processing to idle; closed rejects commitment |
 | Graph state | Engine node functions | Graph and debugger | LangGraph SQLite checkpoints | Isolated thread per turn, linked by session; no automatic resumed inference |
 | Context snapshot | Context node | Inference adapter, inspector | Graph checkpoint and trace | Immutable per turn; empty/fixture plus bounded session/capability/task snapshots |
+| Compact voice dialogue | SessionContextProvider supplies records; shared `recent_dialogue` projects text | Chunk/final hearing and early response planner | Existing bounded text diagnostics; no new memory store | Same-session published dialogue only; four-message view, interrupted content uses rendered phrases; no cross-call recall |
 | Model output / semantic proposal | Inference then validation node | Validation / debugger | Checkpoint / redacted trace | Invalid schema never commits |
 | Committed understanding | Commit node, Store.commit | UI / state explorer | SQLite turns | Unique trace/turn; immutable |
 | Event outbox | Store.commit transaction | EventRuntime / Module 2 consumer and read-only UI | SQLite outbox | At-least-once delivery with durable deduplication; explicit transport health |

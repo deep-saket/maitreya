@@ -12,6 +12,8 @@ Global experimental snapshot settings remain available. Calls explicitly default
 
 The controller tracks attempted speech separately from successfully consumed delta audio. Failed snapshots require fresh speech before another attempt; trailing silence cannot repeatedly submit the same clip. Invalid final schema prompts one repeat invitation, clears the clip and commits nothing.
 
+Provisional hearing also receives compact `recent_exchange` dialogue from the same session, alongside the accepted objective and previous fragment. One shared projection limits voice context and replaces interrupted assistant content with confirmed rendered phrases. This makes dialogue available for reference resolution before routing/early response generation without adding a persistent memory store. See [chunk responses and memory](chunk-response-memory.md).
+
 ## Module 2
 
 `orchestration/graph.py` defines the actual StateGraph. Nodes ingest, validate identity/revision, update request/candidate state, finalize, select capability, build/validate proposals, retrieve/persist tasks, dispatch registered handlers, validate/persist outcomes and publish response state. Conditional edges separate provisional, task and conversational paths. `/api/v1/graphs/orchestration` exports this compiled graph; the UI does not maintain a second executable topology.

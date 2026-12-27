@@ -56,6 +56,7 @@ from voice_agent.contracts import (
     StateMutation,
     TraceEvent,
 )
+from voice_agent.conversation import recent_dialogue
 from voice_agent.core import FIXTURES, Engine
 from voice_agent.events.runtime import EventRuntime
 from voice_agent.foundation import FoundationGateway, GatewayError, validate_audio
@@ -195,6 +196,7 @@ async def lifespan(app):
                 if before
                 else None,
                 "previous_handoff": agent.voice_handoff.status(session_id, draft_id),
+                "recent_exchange": recent_dialogue(agent.responses.context(session_id)),
                 "enabled_capabilities": [
                     d.capability_id
                     for d in agent.registry.definitions(enabled_only=True)[:8]

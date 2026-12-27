@@ -2,7 +2,7 @@
 
 Historical initial-studio report. Current behavior is described in the [17 December task/conversation report](implementation-report-streaming-tasks.md).
 
-Latest progressive-response follow-up: see the [26 December verification and five-point status](review-progressive-response-2026-12-25.md) for 296 backend, 15 frontend and 19 browser tests, exact DGX diagnostics and the still-open model quality/latency gate. The initial counts and availability below are historical.
+Latest follow-up, 27 December: [chunk conversation memory](chunk-response-memory.md) now reaches provisional hearing as well as early/final response composition. Verification: 307 backend, 15 frontend and 19 browser tests, strict build, lint/format and contracts pass. Live validation stopped at Foundation discovery. The [26 December five-point review](review-progressive-response-2026-12-25.md) preserves the earlier DGX diagnostics and open quality/latency gate. The initial counts and availability below are historical.
 
 15 December 2026, Asia/Kolkata. Maitreya started as an empty repository. It now has a functional local development studio and one shared Python perception pipeline. The original extended specification is preserved in [requirements.md](requirements.md).
 

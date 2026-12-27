@@ -24,6 +24,7 @@ from .contracts import (
     VADResult,
     VoiceProposal,
 )
+from .conversation import recent_dialogue
 from .voice_preliminary import CHECKING_LINE, neutral_preliminary
 
 
@@ -219,17 +220,11 @@ class FoundationGateway:
         if live_final or pause_mode:
             # Keep the same small conversation window on both endpointing paths.
             # Ground the referent without turning earlier replies into objectives.
-            messages = context.get("conversation_context", {}).get("messages", [])[-4:]
-            recent = []
-            for msg in messages:
-                playback = msg.get("voice_playback") or {}
-                content = msg.get("content", "")
-                if playback.get("playback_status") == "interrupted":
-                    content = (
-                        playback.get("fully_rendered_text") or "[Playback interrupted]"
-                    )
-                recent.append({"role": msg.get("role"), "content": str(content)[:320]})
-            context = {"recent_exchange": recent}
+            context = {
+                "recent_exchange": recent_dialogue(
+                    context.get("conversation_context", {})
+                )
+            }
         variables = {"context": context}
         if not proposal_mode and not pause_mode and not live_final:
             variables["schema"] = SemanticUnderstandingState.model_json_schema()

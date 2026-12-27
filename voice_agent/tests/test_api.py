@@ -312,10 +312,12 @@ def test_voice_snapshot_passes_last_draft_without_creating_task(client):
                 "previous_heard_fragment",
                 "enabled_capabilities",
                 "previous_handoff",
+                "recent_exchange",
             }
             for ctx in fake.calls
         )
         assert fake.calls[0]["previous_handoff"] is None
+        assert all(ctx["recent_exchange"] == [] for ctx in fake.calls)
         assert "preliminary_line_allowed" not in fake.calls[0]
         assert fake.calls[1]["previous_handoff"]["status"] == "ready"
         handoffs = [

@@ -106,6 +106,8 @@ Module 1's `heard_fragment` is extracted meaning, not an answer or guaranteed tr
 
 Saved response-proposal steps include `model_messages` for the actual public prompt/input, without hidden reasoning or audio. Compatible chunks retain original playback provenance; changed meaning and bounded provenance eviction stop old buffers. Final text publication preempts interim playback; commitment alone does not. Invalid final schema emits a one-shot `VOICE_CLARIFICATION_NEEDED` with `reason: interpretation_failed` and no committed turn. Failed snapshots require fresh speech before another attempt.
 
+`VOICE_DRAFT_PROPOSAL.context_snapshot.recent_exchange` records the compact same-session dialogue actually supplied to chunk hearing. It contains at most four user/assistant messages, each at most 320 characters; interrupted assistant content uses confirmed rendered phrases. The early response context uses the same projection with a 480-character message bound. This adds no cross-call memory or audio retention. See [memory flow](chunk-response-memory.md).
+
 Saved-call steps can include monotonic-derived `duration_ms` and call-relative `timing_start_ms` alongside the event's `at_ms`. Partial snapshots include their actual input slice and prior cursor; new recorded calls default to delta, and an isolated comparator can set `snapshot_input_mode: "cumulative"` on start. A client that schedules the first final reply frame may send `assistant_playback_timing` with the current `playback_id` and `schedule_delay_ms`; it is accepted once per reply and describes scheduler, not device, timing.
 
 ### Call archive consent and responsive cancellation
